@@ -1,83 +1,90 @@
 # VJ Visuals Generator
 
-Generador de visuales audio-reactivos en tiempo real para VJing. Corre 100%
-en el navegador (sin instalar nada) y reacciona al audio que se esté
-reproduciendo en la PC en ese momento — no a un archivo de música cargado a
-mano.
+Programa de escritorio que se conecta al audio que esté sonando en la PC
+en este momento (la tarjeta de sonido que se esté usando, sin importar de
+dónde venga: Spotify, YouTube, un reproductor local, un DJ software) y
+genera visuales que reaccionan en tiempo real al ritmo de la música.
 
-## Uso rápido
+Corre como una ventana nativa (no en el navegador), usando Python.
 
-No requiere build ni dependencias. Solo hace falta servir la carpeta como
-sitio estático (los módulos ES no funcionan con `file://`):
+## Instalación
+
+Requiere Python 3.9+.
 
 ```bash
-python3 -m http.server 8000
-# o: npx serve .
+python3 -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
 ```
 
-Abrí `http://localhost:8000` en Chrome o Edge.
+## Uso
 
-En el panel:
-1. Elegí la fuente de audio (ver abajo).
-2. `Connect` y aceptá el permiso del navegador.
-3. Elegí el modo visual (`1` `2` `3` o los botones) y `Fullscreen` (`F`).
-4. `H` oculta/muestra el panel de control.
+```bash
+python main.py
+```
 
-## Cómo "se conecta a la tarjeta de sonido"
+Por defecto se conecta al **audio de salida del sistema** (loopback de la
+tarjeta de sonido en uso) y arranca en modo "barras". Controles en la
+ventana:
 
-Un navegador no puede leer el mezclador de salida del sistema operativo
-directamente por seguridad. Hay dos formas de conseguir el mismo resultado
-(reaccionar a *cualquier* audio que suene en la PC, venga de Spotify,
-YouTube, un DJ software, etc.), y esta app soporta ambas:
+- `1` `2` `3` — cambiar de modo visual (barras / anillos radiales / partículas)
+- `F` — pantalla completa
+- `H` — mostrar/ocultar el panel de medidores (nivel, graves/medios/agudos, BPM)
+- `Q` / `Esc` — salir
 
-### Opción A — Audio de pantalla/pestaña (recomendado, sin instalar nada)
+Otras opciones:
 
-Elegí **"System / tab audio"** y conectá. Chrome/Edge te van a mostrar el
-selector de "Compartir pantalla": elegí **"Toda la pantalla"** (o la
-pestaña donde suena la música) y marcá la casilla **"Compartir audio del
-sistema"** (en Windows y ChromeOS esto captura *todo* el audio de salida
-del equipo, no solo del navegador). En macOS este modo solo captura audio
-de pestañas de Chrome, no del sistema completo (limitación del propio SO).
+```bash
+python main.py --list-devices          # ver parlantes/micrófonos disponibles
+python main.py --source mic --device "nombre"   # usar un micrófono/línea específico
+python main.py --fullscreen --mode radial
+```
 
-### Opción B — Dispositivo de loopback como "micrófono"
+## Cómo se conecta a la tarjeta de sonido
 
-Elegí **"Microphone / line-in"**. Ahí podés seleccionar cualquier
-dispositivo de entrada de audio del sistema — incluido un dispositivo
-virtual de loopback si lo instalás, que hace que el navegador "escuche" la
-salida de audio como si fuera un micrófono:
+El programa usa la librería [`soundcard`](https://github.com/bastibe/SoundCard),
+que habla directamente con la API de audio del sistema operativo:
 
-- **Windows**: activá "Stereo Mix" en Sonidos → Grabación, o instalá
-  [VB-CABLE](https://vb-audio.com/Cable/) / VoiceMeeter y seteá esa entrada
-  como dispositivo de salida y grabación por defecto.
-- **macOS**: instalá [BlackHole](https://existential.audio/blackhole/) (o
-  Loopback de Rogue Amoeba), creá un Dispositivo Agregado en Audio MIDI
-  Setup y seleccionalo como salida del sistema; el navegador lo va a listar
-  como entrada de "micrófono".
-- **Linux (PulseAudio/PipeWire)**: usá el "Monitor" de tu salida por
-  defecto (`pactl load-module module-loopback` o simplemente elegí el
-  dispositivo `Monitor of ...` en el selector de micrófono del navegador /
-  `pavucontrol`).
+- **Windows**: graba en modo *loopback* vía WASAPI — capta automáticamente
+  todo lo que sale por los parlantes/auriculares por defecto. No hace
+  falta instalar nada extra.
+- **Linux (PulseAudio/PipeWire)**: usa el "monitor" del dispositivo de
+  salida por defecto — también automático, requiere que haya una sesión
+  de PulseAudio/PipeWire corriendo (lo normal en cualquier escritorio).
+- **macOS**: CoreAudio no permite loopback directo por seguridad. Instalá
+  un dispositivo virtual como [BlackHole](https://existential.audio/blackhole/),
+  seteálo como salida de audio del sistema (o en un Dispositivo Agregado
+  junto a tus parlantes reales para seguir escuchando), y corré:
+  ```bash
+  python main.py --source mic --device "BlackHole"
+  ```
+
+Si preferís usar el micrófono en vez del audio del sistema (por ejemplo,
+para reaccionar a un instrumento en vivo), corré con `--source mic`.
 
 ## Qué hace por dentro
 
-- **`src/audio-engine.js`** — captura el `MediaStream` (mic o
-  pantalla/pestaña), lo mete en un `AudioContext` con dos `AnalyserNode`
-  (uno suavizado para espectro/nivel, otro sin suavizar para detectar
-  ataques), separa la señal en bandas (graves/medios/agudos) por rango de
-  frecuencia, y corre un detector de beats por energía con umbral
-  adaptativo + periodo refractario, del cual deriva una estimación de BPM.
-- **`src/visuals.js`** — renderer en Canvas2D con tres modos (espectro de
-  barras, anillos radiales, partículas) que mapean nivel/graves/medios/
-  agudos/beat a tamaño, velocidad y color (hue rotante, con salto en cada
-  beat).
-- **`src/main.js`** — conecta la UI (selección de fuente, medidores en
-  vivo, BPM, cambio de modo, fullscreen) con el motor de audio y el
-  renderer en un loop de `requestAnimationFrame`.
+- **`vj_visuals/audio_capture.py`** — captura el audio (loopback del
+  parlante en uso o un dispositivo de entrada) en un hilo aparte, en
+  bloques de 1024 muestras, sin tocar la salida de audio (solo analiza).
+- **`vj_visuals/analyzer.py`** — FFT en tiempo real sobre una ventana
+  deslizante (2048 muestras, ventana de Hann), separa la señal en
+  graves/medios/agudos por rango de frecuencia, y corre un detector de
+  beats por energía con umbral adaptativo (según varianza reciente) y
+  periodo refractario, del cual deriva una estimación de BPM por mediana
+  de intervalos entre beats.
+- **`vj_visuals/visuals.py`** — renderer con `pygame`: tres modos (barras
+  de espectro, anillos radiales, partículas) que mapean nivel/graves/
+  medios/agudos/beat a tamaño, velocidad y color (hue rotante, con salto
+  en cada beat).
+- **`vj_visuals/hud.py`** — panel en pantalla con los medidores en vivo y
+  el BPM estimado.
+- **`vj_visuals/app.py`** / **`main.py`** — arma todo en un loop a 60 FPS
+  con manejo de teclado y cambio de modo/fullscreen.
 
-## Notas
+## `web/` — prototipo en navegador
 
-- La app nunca reconecta el audio capturado a los parlantes (evita eco):
-  solo lo analiza.
-- Si cerrás el diálogo de "compartir pantalla" sin audio, o el navegador no
-  soporta captura de audio del sistema, la app te avisa con un mensaje de
-  error en el panel.
+La carpeta `web/` tiene la primera versión (HTML/JS, sin dependencias),
+que hacía lo mismo pero corriendo en el navegador vía Web Audio API. Se
+mantiene como referencia; el programa de escritorio en la raíz del repo
+es la versión activa.
