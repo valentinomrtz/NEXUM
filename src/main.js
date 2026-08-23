@@ -26,6 +26,30 @@ function setStatus(text, isError = false) {
   els.status.classList.toggle('error', isError);
 }
 
+const STORAGE_KEY = 'vj-visuals-prefs';
+function loadPrefs() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+function savePrefs(patch) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...loadPrefs(), ...patch }));
+  } catch {}
+}
+
+const prefs = loadPrefs();
+if (prefs.source) {
+  els.sourceSelect.value = prefs.source;
+  els.micSelect.hidden = prefs.source !== 'mic';
+}
+if (prefs.mode) {
+  els.modeButtons.forEach((b) => b.classList.toggle('active', b.dataset.mode === prefs.mode));
+  renderer.setMode(prefs.mode);
+}
+
 async function refreshMicList() {
   const devices = await AudioEngine.listMicDevices();
   els.micSelect.innerHTML = '';
@@ -40,7 +64,13 @@ async function refreshMicList() {
 
 els.sourceSelect.addEventListener('change', () => {
   els.micSelect.hidden = els.sourceSelect.value !== 'mic';
+  savePrefs({ source: els.sourceSelect.value });
 });
+
+function onLiveDisconnect() {
+  els.disconnectBtn.disabled = true;
+  setStatus('Disconnected (audio sharing stopped).');
+}
 
 els.connectBtn.addEventListener('click', async () => {
   const type = els.sourceSelect.value;
@@ -49,6 +79,7 @@ els.connectBtn.addEventListener('click', async () => {
     els.connectBtn.disabled = true;
     await engine.connect(type, type === 'mic' ? els.micSelect.value : undefined);
     if (type === 'mic') await refreshMicList();
+    savePrefs({ source: type });
     setStatus(
       type === 'mic'
         ? 'Listening to microphone.'
@@ -56,6 +87,8 @@ els.connectBtn.addEventListener('click', async () => {
     );
     els.disconnectBtn.disabled = false;
     els.panel.classList.add('collapsed');
+    // If the user stops sharing from the browser's own UI, reflect it here.
+    engine.stream?.getAudioTracks()[0]?.addEventListener('ended', onLiveDisconnect, { once: true });
   } catch (err) {
     console.error(err);
     setStatus(err.message || 'Could not connect to audio source.', true);
@@ -80,6 +113,7 @@ els.modeButtons.forEach((btn) => {
     els.modeButtons.forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     renderer.setMode(btn.dataset.mode);
+    savePrefs({ mode: btn.dataset.mode });
   });
 });
 
@@ -94,8 +128,19 @@ window.addEventListener('keydown', (e) => {
 navigator.mediaDevices?.addEventListener?.('devicechange', refreshMicList);
 refreshMicList();
 
-function loop() {
-  const frame = engine.update();
+/** Gentle synthetic "breathing" so the canvas isn't dead black before connecting. */
+const idleFreq = new Uint8Array(128);
+function idleFrame(t) {
+  const breathe = (Math.sin(t / 1400) + 1) / 2; // 0..1
+  const v = 0.06 + breathe * 0.05;
+  for (let i = 0; i < idleFreq.length; i++) {
+    idleFreq[i] = Math.max(0, 18 + Math.sin(t / 900 + i * 0.4) * 14);
+  }
+  return { level: v, bass: v * 0.8, mid: v * 0.6, treble: v * 0.4, beat: false, bpm: 0, freq: idleFreq, wave: null };
+}
+
+function loop(t) {
+  const frame = engine.isConnected ? engine.update() : idleFrame(t);
   renderer.render(frame);
 
   els.levelBar.style.width = `${frame.level * 100}%`;
