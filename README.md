@@ -9,11 +9,25 @@ Corre como una ventana nativa (no en el navegador), usando Python.
 
 ## Instalación
 
-Requiere Python 3.9+.
+Requiere Python 3.9+ (recomendado 3.11 o 3.12 — versiones muy nuevas como
+3.14 pueden no tener todavía instaladores precompilados de `pygame-ce`).
 
+**Windows — automático:**
+```powershell
+powershell -ExecutionPolicy Bypass -File setup.ps1
+```
+o con `cmd`:
+```cmd
+setup.bat
+```
+Esto crea el entorno virtual, instala todo, y si tu versión de Python es
+demasiado nueva para tener instaladores precompilados te avisa exactamente
+qué hacer (instalar Python 3.12 y recrear el entorno).
+
+**macOS / Linux:**
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 

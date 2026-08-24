@@ -1,3 +1,8 @@
 soundcard>=0.4.3
 numpy>=1.24
-pygame>=2.5
+# pygame-ce (Community Edition) instead of upstream pygame: same `import
+# pygame` API, drop-in compatible, but ships prebuilt wheels for new Python
+# versions much faster -- avoids "Failed to build 'pygame'" source-build
+# errors on recent Python releases (e.g. 3.13/3.14) that lack a Visual
+# Studio / build toolchain on Windows.
+pygame-ce>=2.5.0
