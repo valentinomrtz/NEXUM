@@ -7,7 +7,26 @@ genera visuales que reaccionan en tiempo real al ritmo de la música.
 
 Corre como una ventana nativa (no en el navegador), usando Python.
 
-## Instalación
+## .exe listo para usar (Windows)
+
+No hace falta instalar Python para *usarlo* si conseguís el `.exe`
+compilado:
+
+- **Descargarlo ya compilado**: cada vez que hay cambios, GitHub Actions
+  compila automáticamente `VJVisualsGenerator.exe` en un runner de Windows
+  real. Andá a la pestaña **Actions** del repo → el run más reciente de
+  "Build Windows EXE" → bajá el artifact `VJVisualsGenerator-windows`
+  (es un .zip con el .exe adentro).
+- **Compilarlo vos mismo**: si ya tenés el proyecto funcionando con
+  `python main.py`, corré `powershell -ExecutionPolicy Bypass -File
+  build_exe.ps1` y te deja `dist\VJVisualsGenerator.exe`, un único archivo
+  que podés mover a cualquier lado y ejecutar con doble clic.
+
+Windows SmartScreen puede avisar "editor desconocido" la primera vez
+(porque no está firmado digitalmente) — es normal para un .exe
+autocompilado, click en "Más información" → "Ejecutar de todas formas".
+
+## Instalación (para desarrollar / correr con `python main.py`)
 
 Requiere Python 3.9+ (recomendado 3.11 o 3.12 — versiones muy nuevas como
 3.14 pueden no tener todavía instaladores precompilados de `pygame-ce`).
