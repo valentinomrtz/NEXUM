@@ -6,8 +6,12 @@ since it's only on screen while the user is actively tweaking.
 import pygame
 
 from .theme import ACCENT, FG, MUTED, PANEL_BG, TRACK
+from .visuals import MODES
 
 PANEL_WIDTH = 300
+MODE_COLS = 3
+MODE_BTN_H = 24
+MODE_BTN_GAP = 6
 
 
 class Slider:
@@ -61,6 +65,31 @@ class Slider:
         screen.blit(label, (x, y))
 
 
+class ModeButton:
+    def __init__(self, mode):
+        self.mode = mode
+        self.rect = pygame.Rect(0, 0, 0, 0)
+
+    def handle_event(self, event, on_click):
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if self.rect.collidepoint(event.pos):
+                on_click(self.mode)
+                return True
+        return False
+
+    def render(self, screen, font, rect, active):
+        self.rect = rect
+        pygame.draw.rect(screen, ACCENT if active else TRACK, rect)
+        color = (20, 20, 26) if active else FG
+        label = font.render(self.mode, True, color)
+        lw, lh = label.get_size()
+        # Shrink-to-fit: a couple of mode names are wider than the button.
+        if lw > rect.width - 6:
+            label = pygame.transform.smoothscale(label, (rect.width - 6, lh))
+            lw, lh = label.get_size()
+        screen.blit(label, (rect.x + (rect.width - lw) // 2, rect.y + (rect.height - lh) // 2))
+
+
 class ControlPanel:
     ROW_H = 20
 
@@ -75,6 +104,8 @@ class ControlPanel:
         pygame.font.init()
         self.font = pygame.font.SysFont("Arial", 14)
         self.font_bold = pygame.font.SysFont("Arial", 16, bold=True)
+
+        self.mode_buttons = [ModeButton(m) for m in MODES]
 
         s = self.settings
         self.sliders = [
@@ -118,6 +149,10 @@ class ControlPanel:
             return False
 
         consumed = False
+        for btn in self.mode_buttons:
+            if btn.handle_event(event, lambda m: setattr(self.renderer, "mode", m)):
+                consumed = True
+
         for slider in self.sliders:
             if slider.handle_event(event):
                 consumed = True
@@ -150,6 +185,22 @@ class ControlPanel:
         y = panel_y + 12
         screen.blit(self.font_bold.render("Controls", True, FG), (x, y))
         y += 26
+
+        screen.blit(self.font_bold.render("Shape", True, FG), (x, y))
+        y += 22
+        content_w = PANEL_WIDTH - 32
+        btn_w = (content_w - MODE_BTN_GAP * (MODE_COLS - 1)) / MODE_COLS
+        for i, btn in enumerate(self.mode_buttons):
+            col, row = i % MODE_COLS, i // MODE_COLS
+            bx = x + col * (btn_w + MODE_BTN_GAP)
+            by = y + row * (MODE_BTN_H + MODE_BTN_GAP)
+            rect = pygame.Rect(int(bx), int(by), int(btn_w), MODE_BTN_H)
+            btn.render(screen, self.font, rect, btn.mode == self.renderer.mode)
+        rows = -(-len(self.mode_buttons) // MODE_COLS)  # ceil
+        y += rows * (MODE_BTN_H + MODE_BTN_GAP) + 10
+
+        screen.blit(self.font_bold.render("Color / Speed / Frequency", True, FG), (x, y))
+        y += 22
 
         for slider in self.sliders:
             slider.render(screen, self.font, x, y, PANEL_WIDTH - 32)

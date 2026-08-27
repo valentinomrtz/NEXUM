@@ -95,16 +95,23 @@ desde cero en `pygame`/`numpy` en vez de sus shaders WebGL originales.)
 
 ### Panel de controles (`C`)
 
-Con el mouse: sliders para **Hue Speed**, **Saturation**, **Brightness**
-(color), **Motion Speed**, **Reactivity** (velocidad/sensibilidad de
-respuesta), **Gain** (ganancia de entrada), **Bass/Mid Hz** y **Mid/Treble
-Hz** (dónde se cortan las bandas de frecuencia que alimentan los visuales),
-y **Beat Sensitivity**. Todo se aplica en vivo, sin cortar el audio.
+Arriba de todo, una grilla **Shape** con los 9 modos — click en cualquiera
+para cambiar la forma al instante, sin tocar el audio ni el resto de la
+configuración. Debajo, sliders para **Hue Speed**, **Saturation**,
+**Brightness** (color), **Motion Speed**, **Reactivity** (velocidad/
+sensibilidad de respuesta), **Gain** (ganancia de entrada), **Bass/Mid
+Hz** y **Mid/Treble Hz** (dónde se cortan las bandas de frecuencia que
+alimentan los visuales), y **Beat Sensitivity**. Forma y color son
+totalmente independientes: podés dejar un preset y cambiarle solo la
+forma, solo el color, o ambos, en cualquier momento, en vivo.
 
-Debajo, una lista scrolleable con **21 presets** (Neon Pulse, Deep Bass
-Ocean, Strobe Riot, Acid Rave, Monochrome Pulse, Rainbow Storm, etc.) — cada
-uno define modo visual + toda la combinación de sliders de una. Click en
-uno de la lista, o `[`/`]` para ir pasando.
+Más abajo, una lista scrolleable con **36 presets** (4 por cada uno de
+los 9 modos — Neon Pulse, Deep Bass Ocean, Strobe Riot, Acid Rave,
+Monochrome Pulse, Rainbow Storm, Nebula Bloom, Aurora Borealis, Prism
+Break, etc.) — cada uno define modo visual + toda la combinación de
+sliders de una. Click en uno de la lista, o `[`/`]` para ir pasando; una
+vez aplicado, seguís pudiendo retocarlo con los botones de forma y los
+sliders sin perder el resto.
 
 Otras opciones:
 
