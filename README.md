@@ -57,20 +57,37 @@ python main.py
 ```
 
 Por defecto se conecta al **audio de salida del sistema** (loopback de la
-tarjeta de sonido en uso) y arranca en modo "barras". Controles en la
+tarjeta de sonido en uso) y arranca en el preset "Classic". Controles en la
 ventana:
 
 - `1` `2` `3` — cambiar de modo visual (barras / anillos radiales / partículas)
+- `C` — mostrar/ocultar el **panel de controles** (colores, velocidad,
+  frecuencias, y la lista de presets)
+- `[` / `]` — preset anterior / siguiente (sin necesidad de abrir el panel)
 - `F` — pantalla completa
 - `H` — mostrar/ocultar el panel de medidores (nivel, graves/medios/agudos, BPM)
 - `Q` / `Esc` — salir
+
+### Panel de controles (`C`)
+
+Con el mouse: sliders para **Hue Speed**, **Saturation**, **Brightness**
+(color), **Motion Speed**, **Reactivity** (velocidad/sensibilidad de
+respuesta), **Gain** (ganancia de entrada), **Bass/Mid Hz** y **Mid/Treble
+Hz** (dónde se cortan las bandas de frecuencia que alimentan los visuales),
+y **Beat Sensitivity**. Todo se aplica en vivo, sin cortar el audio.
+
+Debajo, una lista scrolleable con **21 presets** (Neon Pulse, Deep Bass
+Ocean, Strobe Riot, Acid Rave, Monochrome Pulse, Rainbow Storm, etc.) — cada
+uno define modo visual + toda la combinación de sliders de una. Click en
+uno de la lista, o `[`/`]` para ir pasando.
 
 Otras opciones:
 
 ```bash
 python main.py --list-devices          # ver parlantes/micrófonos disponibles
 python main.py --source mic --device "nombre"   # usar un micrófono/línea específico
-python main.py --fullscreen --mode radial
+python main.py --fullscreen --preset "Neon Pulse"
+python main.py --fps 144               # subir/bajar el tope de FPS (default: 120)
 ```
 
 ## Cómo se conecta a la tarjeta de sonido
@@ -112,8 +129,15 @@ para reaccionar a un instrumento en vivo), corré con `--source mic`.
   en cada beat).
 - **`vj_visuals/hud.py`** — panel en pantalla con los medidores en vivo y
   el BPM estimado.
-- **`vj_visuals/app.py`** / **`main.py`** — arma todo en un loop a 60 FPS
-  con manejo de teclado y cambio de modo/fullscreen.
+- **`vj_visuals/settings.py`** — `VisualSettings` (los parámetros en vivo:
+  color, velocidad, cortes de frecuencia, sensibilidad) y la lista de
+  `PRESETS`.
+- **`vj_visuals/controls.py`** — panel interactivo (sliders + lista de
+  presets clickeable/scrolleable) dibujado con `pygame`, sin dependencias
+  extra.
+- **`vj_visuals/app.py`** / **`main.py`** — arma todo en un loop a 120 FPS
+  (configurable con `--fps`) con manejo de teclado/mouse y cambio de
+  modo/preset/fullscreen.
 
 ## `web/` — prototipo en navegador
 

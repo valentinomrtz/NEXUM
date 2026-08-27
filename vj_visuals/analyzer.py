@@ -9,14 +9,17 @@ import time
 
 import numpy as np
 
+from .settings import VisualSettings
+
 MIN_DB = -90.0
 MAX_DB = -10.0
 
 
 class AudioAnalyzer:
-    def __init__(self, samplerate=44100, fft_size=2048):
+    def __init__(self, samplerate=44100, fft_size=2048, settings=None):
         self.samplerate = samplerate
         self.fft_size = fft_size
+        self.settings = settings or VisualSettings()
         self._buffer = np.zeros(fft_size, dtype=np.float32)
         self._window = np.hanning(fft_size).astype(np.float32)
 
@@ -42,7 +45,8 @@ class AudioAnalyzer:
             self._buffer[-n:] = samples
 
     def _spectrum(self):
-        spec = np.fft.rfft(self._buffer * self._window)
+        buf = self._buffer * self.settings.gain
+        spec = np.fft.rfft(buf * self._window)
         mag = np.abs(spec) / self.fft_size
         db = 20.0 * np.log10(mag + 1e-10)
         return np.clip((db - MIN_DB) / (MAX_DB - MIN_DB), 0.0, 1.0)
@@ -61,16 +65,19 @@ class AudioAnalyzer:
     def update(self):
         """Call once per render frame. Returns the latest analysis snapshot."""
         spectrum = self._spectrum()
+        bass_mid = self.settings.bass_mid_hz
+        mid_treble = self.settings.mid_treble_hz
+        react = self.settings.reactivity
 
         level = self._band_average(spectrum, 20, 16000)
-        bass = self._band_average(spectrum, 20, 150)
-        mid = self._band_average(spectrum, 150, 2000)
-        treble = self._band_average(spectrum, 2000, 16000)
+        bass = self._band_average(spectrum, 20, bass_mid)
+        mid = self._band_average(spectrum, bass_mid, mid_treble)
+        treble = self._band_average(spectrum, mid_treble, 16000)
 
-        self.level = self._smooth(self.level, level, 0.5)
-        self.bass = self._smooth(self.bass, bass, 0.6)
-        self.mid = self._smooth(self.mid, mid, 0.5)
-        self.treble = self._smooth(self.treble, treble, 0.5)
+        self.level = self._smooth(self.level, level, react)
+        self.bass = self._smooth(self.bass, bass, react)
+        self.mid = self._smooth(self.mid, mid, react)
+        self.treble = self._smooth(self.treble, treble, react)
 
         self.beat = self._detect_beat(bass)  # unsmoothed instant value -> sharper onsets
 
@@ -94,7 +101,8 @@ class AudioAnalyzer:
 
         avg = sum(hist) / len(hist)
         variance = sum((x - avg) ** 2 for x in hist) / len(hist)
-        threshold = min(3.0, max(1.08, 1.3 + variance * 6))
+        base_threshold = min(3.0, max(1.08, 1.3 + variance * 6))
+        threshold = max(1.02, min(6.0, base_threshold * self.settings.beat_sensitivity))
 
         now = time.monotonic()
         ready = (now - self._last_beat_at) > self._refractory_s

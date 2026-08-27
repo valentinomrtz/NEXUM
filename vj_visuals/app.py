@@ -8,7 +8,9 @@ import pygame
 
 from .analyzer import AudioAnalyzer
 from .audio_capture import AudioCapture
+from .controls import ControlPanel
 from .hud import Hud
+from .settings import PRESETS, VisualSettings
 from .visuals import MODES, VisualRenderer
 
 
@@ -70,10 +72,12 @@ def main(argv=None):
              "'mic' = a regular input device (mic, line-in, or a virtual loopback input).",
     )
     parser.add_argument("--device", type=str, default=None, help="Substring to match a device name.")
-    parser.add_argument("--mode", choices=MODES, default="bars", help="Initial visual mode.")
+    parser.add_argument("--mode", choices=MODES, default=None, help="Initial visual mode (overrides preset).")
+    parser.add_argument("--preset", type=str, default=None, help="Start with this preset name (see the on-screen list).")
     parser.add_argument("--fullscreen", action="store_true")
     parser.add_argument("--width", type=int, default=1280)
     parser.add_argument("--height", type=int, default=720)
+    parser.add_argument("--fps", type=int, default=120, help="Target frame rate (default: 120).")
     args = parser.parse_args(argv)
 
     if args.list_devices:
@@ -81,7 +85,7 @@ def main(argv=None):
         return
 
     capture = build_capture(args)
-    analyzer = AudioAnalyzer(samplerate=capture.samplerate)
+    settings = VisualSettings()
 
     # Only the video/event subsystem is needed — skip pygame.init()'s default
     # mixer init so this app never touches an audio *output* device (and
@@ -92,8 +96,22 @@ def main(argv=None):
     screen = pygame.display.set_mode((args.width, args.height), flags)
     clock = pygame.time.Clock()
 
-    renderer = VisualRenderer(screen, mode=args.mode)
+    renderer = VisualRenderer(screen, settings=settings)
+    analyzer = AudioAnalyzer(samplerate=capture.samplerate, settings=settings)
     hud = Hud()
+    control_panel = ControlPanel(settings, renderer, PRESETS)
+
+    start_index = 0
+    if args.preset:
+        needle = args.preset.lower()
+        for i, p in enumerate(PRESETS):
+            if needle in p.name.lower():
+                start_index = i
+                break
+    control_panel.apply_preset(start_index)
+    if args.mode:
+        renderer.mode = args.mode
+
     source_label = f"Source: {args.source}" + (f" ({args.device})" if args.device else "")
 
     mode_keys = {pygame.K_1: "bars", pygame.K_2: "radial", pygame.K_3: "particles"}
@@ -103,15 +121,26 @@ def main(argv=None):
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
-                elif event.type == pygame.KEYDOWN:
+                    continue
+
+                if control_panel.handle_event(event):
+                    continue
+
+                if event.type == pygame.KEYDOWN:
                     if event.key in (pygame.K_ESCAPE, pygame.K_q):
                         running = False
                     elif event.key == pygame.K_f:
                         pygame.display.toggle_fullscreen()
                     elif event.key == pygame.K_h:
                         hud.toggle()
+                    elif event.key == pygame.K_c:
+                        control_panel.toggle()
                     elif event.key in mode_keys:
                         renderer.mode = mode_keys[event.key]
+                    elif event.key == pygame.K_RIGHTBRACKET:
+                        control_panel.next_preset()
+                    elif event.key == pygame.K_LEFTBRACKET:
+                        control_panel.prev_preset()
                 elif event.type == pygame.VIDEORESIZE:
                     screen = pygame.display.set_mode((event.w, event.h), flags)
                     renderer.resize(event.w, event.h)
@@ -130,8 +159,9 @@ def main(argv=None):
             frame = analyzer.update()
             renderer.render(frame)
             hud.render(screen, frame, renderer.mode, source_label)
+            control_panel.render(screen)
             pygame.display.flip()
-            clock.tick(60)
+            clock.tick(args.fps)
     finally:
         capture.close()
         pygame.quit()

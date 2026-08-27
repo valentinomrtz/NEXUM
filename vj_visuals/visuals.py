@@ -4,10 +4,14 @@ import random
 
 import pygame
 
+from .settings import VisualSettings
+
 MODES = ("bars", "radial", "particles")
 
 
 def _hsv_color(hue_deg, s, v):
+    s = min(1.0, max(0.0, s))
+    v = min(1.0, max(0.0, v))
     r, g, b = colorsys.hsv_to_rgb((hue_deg % 360) / 360.0, s, v)
     return int(r * 255), int(g * 255), int(b * 255)
 
@@ -24,8 +28,9 @@ class Particle:
 
 
 class VisualRenderer:
-    def __init__(self, screen, mode="bars", n_particles=140):
+    def __init__(self, screen, settings=None, mode="bars", n_particles=140):
         self.screen = screen
+        self.settings = settings or VisualSettings()
         self.mode = mode
         self.hue = 200.0
         self.particles = [Particle() for _ in range(n_particles)]
@@ -46,7 +51,10 @@ class VisualRenderer:
         if w == 0 or h == 0:
             return
 
-        self.hue = (self.hue + 0.15 + frame["bass"] * 0.6 + (12 if frame["beat"] else 0)) % 360
+        hue_speed = self.settings.hue_speed
+        self.hue = (
+            self.hue + (0.15 + frame["bass"] * 0.6 + (12 if frame["beat"] else 0)) * hue_speed
+        ) % 360
 
         self._fade.set_alpha(140 if frame["beat"] else 56)
         self.screen.blit(self._fade, (0, 0))
@@ -68,6 +76,8 @@ class VisualRenderer:
         spectrum = frame.get("spectrum")
         if spectrum is None or len(spectrum) == 0:
             return
+        sat = self.settings.saturation
+        bri = self.settings.brightness
         bars = 64
         step = max(1, len(spectrum) // bars)
         bw = w / bars
@@ -75,20 +85,22 @@ class VisualRenderer:
             v = float(spectrum[min(i * step, len(spectrum) - 1)])
             bar_h = v * h * 0.85 * (1 + frame["bass"] * 0.3)
             hue = self.hue + i * (360 / bars) * 0.4
-            color = _hsv_color(hue, 0.9, 0.5 + v * 0.2)
+            color = _hsv_color(hue, sat, bri + v * 0.2)
             pygame.draw.rect(
                 self.screen, color,
                 (int(i * bw + 1), int(h - bar_h), max(1, int(bw - 2)), int(bar_h)),
             )
 
     def _draw_radial(self, frame, w, h):
+        sat = self.settings.saturation
+        bri = self.settings.brightness
         cx, cy = w / 2, h / 2
         base_r = min(w, h) * (0.12 + frame["bass"] * 0.12)
 
         for ring, energy in enumerate((frame["bass"], frame["mid"], frame["treble"])):
             radius = base_r + ring * base_r * 0.9 + energy * min(w, h) * 0.28
             hue = self.hue + ring * 60
-            color = _hsv_color(hue, 0.95, 0.6)
+            color = _hsv_color(hue, sat, bri + 0.05)
             width = max(1, int(2 + energy * 10))
             pygame.draw.circle(self.screen, color, (int(cx), int(cy)), max(1, int(radius)), width)
 
@@ -98,7 +110,9 @@ class VisualRenderer:
             )
 
     def _draw_particles(self, frame, w, h):
-        speed_mul = 1 + frame["level"] * 6 + (4 if frame["beat"] else 0)
+        sat = self.settings.saturation
+        bri = self.settings.brightness
+        speed_mul = (1 + frame["level"] * 6 + (4 if frame["beat"] else 0)) * self.settings.motion_speed
         for p in self.particles:
             p.x += p.vx * speed_mul
             p.y += p.vy * speed_mul
@@ -112,5 +126,5 @@ class VisualRenderer:
             px, py = p.x * w, p.y * h
             r = p.r * (1 + frame["bass"] * 5 + (3 if frame["beat"] else 0))
             hue = self.hue + px * 0.1
-            color = _hsv_color(hue, 0.9, 0.65)
+            color = _hsv_color(hue, sat, bri + 0.1)
             pygame.draw.circle(self.screen, color, (int(px), int(py)), max(1, int(r)))
