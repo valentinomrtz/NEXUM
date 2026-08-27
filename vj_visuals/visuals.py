@@ -8,8 +8,9 @@ site (kaleidoscope grid/mirror controls, a "Halftone" tool, "Ferrofluid" /
 "Ferrofluid Spikes" tools, a "Metaball" ("Molecules") tool, a "Thermal"
 tool, and "Pixelator"/"Brutalist" blocky tools) reimplemented from scratch
 here as real-time, pure-pygame/numpy renderers rather than the WebGL
-shaders that site uses. "ferrofluid" fakes real 3D shading (a per-pixel
-height-field + lighting normal, no 3D engine) for a lit, shiny sphere look.
+shaders that site uses. "ferrofluid" is an actual 3D model — a displaced
+icosphere mesh, rotated, projected with perspective, and rasterized with
+real per-face lighting — not a 2D image; see mesh3d.py.
 """
 import colorsys
 import math
@@ -19,6 +20,7 @@ import numpy as np
 import pygame
 import pygame.surfarray
 
+from .mesh3d import build_icosphere
 from .settings import VisualSettings
 
 MODES = (
@@ -84,8 +86,12 @@ class VisualRenderer:
         self._mb_field_shape = None
         self._mb_xx = None
         self._mb_yy = None
-        self._ff_field_size = None
-        self._ff_nx = self._ff_ny = self._ff_r = self._ff_theta = None
+
+        self._ff_mesh_ready = False
+        self._ff_verts = self._ff_faces = None
+        self._ff_face_a = self._ff_face_b = self._ff_face_c = None
+        self._ff_spike_axes = None
+        self._ff_rot = 0.0
 
         self._build_fade_surface()
 
@@ -283,64 +289,106 @@ class VisualRenderer:
         rgb = _thermal_rgb(self._thermal_hist)
         self._blit_field(target, rgb, w, h)
 
-    # -- ferrofluid: fake-3D lit sphere with audio-driven spikes ------
+    # -- ferrofluid: a real 3D mesh — displaced icosphere, rotated, ---
+    # -- perspective-projected, and rasterized with per-face lighting -
     #
-    # No 3D engine involved: a height field z(x,y) = sqrt(R(theta)^2 - r^2)
-    # over a disc gives a hemisphere; its per-pixel gradient is a surface
-    # normal, and a standard Lambert+specular dot-product against a fixed
-    # light direction produces real-looking shading — the classic "fake
-    # sphere" shader trick, done here in numpy instead of GLSL.
+    # Genuine geometry (not a 2D shading trick): an icosphere's vertices
+    # are pushed outward along ~42 fixed "spike axis" directions spread
+    # evenly over the whole sphere (audio-driven per axis), the mesh spins
+    # continuously, and each triangle gets a real face normal (cross
+    # product of two edges) lit with a fixed directional light — flat
+    # shading, giving the low-poly/faceted look, rasterized triangle by
+    # triangle with pygame.draw.polygon (software; no OpenGL dependency).
+
+    def _ensure_ferrofluid_mesh(self):
+        if self._ff_mesh_ready:
+            return
+        self._ff_verts, self._ff_faces = build_icosphere(3)  # 642 verts, 1280 faces
+        self._ff_spike_axes, _ = build_icosphere(1)  # 42 evenly-spread spike directions
+        self._ff_face_a = self._ff_faces[:, 0]
+        self._ff_face_b = self._ff_faces[:, 1]
+        self._ff_face_c = self._ff_faces[:, 2]
+        self._ff_mesh_ready = True
 
     def _draw_ferrofluid(self, target, frame, w, h):
-        grid = 240
-        if self._ff_field_size != grid:
-            yy, xx = np.mgrid[0:grid, 0:grid]
-            self._ff_nx = (xx / (grid - 1) * 2 - 1).astype(np.float32)
-            self._ff_ny = (yy / (grid - 1) * 2 - 1).astype(np.float32)
-            self._ff_r = np.sqrt(self._ff_nx ** 2 + self._ff_ny ** 2)
-            self._ff_theta = np.arctan2(self._ff_ny, self._ff_nx)
-            self._ff_field_size = grid
+        self._ensure_ferrofluid_mesh()
+        verts = self._ff_verts
+        axes = self._ff_spike_axes
+        n_axes = axes.shape[0]
 
-        r, theta = self._ff_r, self._ff_theta
+        # -- audio-reactive displacement, in true 3D (every vertex moves
+        # along its own direction from the mesh center) --
+        bands = np.array([frame["bass"], frame["mid"], frame["treble"]], dtype=np.float32)
+        axis_band = bands[np.arange(n_axes) % 3]
+        axis_phase = np.arange(n_axes, dtype=np.float32) * 2.399963  # golden-angle spacing
+        wobble = 0.5 + 0.5 * np.sin(self._time * (0.7 + 0.13 * np.arange(n_axes)) + axis_phase)
+        axis_height = 0.1 + axis_band * (0.35 + 0.65 * wobble) * 0.55
 
-        spikes = 5 + int(frame["treble"] * 10)
-        base_radius = 0.6 * (1 + frame["bass"] * 0.18)
-        wave = np.sin(theta * spikes + self._time * 1.5)
-        spike_amt = np.clip(wave, 0.0, None) ** 2
-        r_eff = base_radius + spike_amt * 0.3 * (0.3 + frame["level"])
+        influence = np.clip(verts @ axes.T, 0.0, None) ** 14  # (V, n_axes), narrow per-spike falloff
+        # max (not sum) across axes: each vertex is pulled by whichever
+        # single spike dominates it, so peaks stay peaks and valleys stay
+        # low instead of every spike's influence piling up everywhere.
+        spike_field = (influence * axis_height[None, :]).max(axis=1)
 
-        z = np.sqrt(np.clip(r_eff ** 2 - r ** 2, 0.0, None))
-        # np.gradient defaults to "per array index", not "per unit of the
-        # nx/ny coordinate space" (which spans -1..1 over `grid` samples) —
-        # without this spacing, slopes come out ~grid/2x too small and the
-        # sphere reads as flat instead of shaded.
-        dzdy, dzdx = np.gradient(z, 2.0 / (grid - 1))
-        inv_len = 1.0 / np.sqrt(dzdx ** 2 + dzdy ** 2 + 1.0)
-        nx3, ny3, nz3 = -dzdx * inv_len, -dzdy * inv_len, inv_len
+        base_radius = 0.55 * (1.0 + frame["bass"] * 0.12)
+        radius = base_radius + spike_field
+        positions = verts * radius[:, None]  # (V, 3) local-space displaced positions
 
-        light = np.array([-0.55, -0.5, 0.67], dtype=np.float32)
+        # -- spin the mesh; camera stays fixed, light stays fixed, so the
+        # rotation is what actually proves this is real 3D geometry --
+        self._ff_rot += 0.011 * self.settings.motion_speed
+        cy, sy = math.cos(self._ff_rot), math.sin(self._ff_rot)
+        x, y, z = positions[:, 0], positions[:, 1], positions[:, 2]
+        x2 = x * cy + z * sy
+        z2 = -x * sy + z * cy
+        tilt = 0.4
+        ct, st = math.cos(tilt), math.sin(tilt)
+        y3 = y * ct - z2 * st
+        z3 = y * st + z2 * ct
+        cam_space = np.stack([x2, y3, z3], axis=1)  # (V, 3)
+
+        # -- perspective projection --
+        cam_dist = 3.2
+        focal = min(w, h) * 1.25
+        denom = cam_dist - cam_space[:, 2]
+        screen_x = w / 2 + focal * cam_space[:, 0] / denom
+        screen_y = h / 2 - focal * cam_space[:, 1] / denom
+        screen = np.stack([screen_x, screen_y], axis=1)
+
+        # -- per-face flat shading (real triangle normals) --
+        fa, fb, fc = self._ff_face_a, self._ff_face_b, self._ff_face_c
+        pa, pb, pc = cam_space[fa], cam_space[fb], cam_space[fc]
+        normals = np.cross(pb - pa, pc - pa)
+        normals /= np.linalg.norm(normals, axis=1, keepdims=True) + 1e-9
+
+        light = np.array([-0.5, -0.35, 0.8], dtype=np.float32)
         light /= np.linalg.norm(light)
-        n_dot_l = np.clip(nx3 * light[0] + ny3 * light[1] + nz3 * light[2], 0.0, 1.0)
-        diffuse = n_dot_l
-        specular = n_dot_l ** 40
-        rim = np.clip(1.0 - nz3, 0.0, 1.0) ** 3  # fresnel-ish glow near the silhouette edge
+        view = np.array([0.0, 0.0, 1.0], dtype=np.float32)
+        diffuse = np.clip(normals @ light, 0.0, 1.0)
+        half_vec = light + view
+        half_vec /= np.linalg.norm(half_vec)
+        specular = np.clip(normals @ half_vec, 0.0, 1.0) ** 42
 
         sat = self.settings.saturation
         bri = self.settings.brightness
         base_color = np.array(_hsv_color(self.hue, sat, min(1.0, bri + 0.1)), dtype=np.float32)
+        shade = 0.15 + diffuse * 0.85
+        colors = base_color[None, :] * shade[:, None] + 255.0 * (specular[:, None] * 1.4)
+        colors = np.clip(colors, 0, 255).astype(np.int32)
 
-        shade = 0.12 + diffuse * 0.95
-        shaded = base_color[None, None, :] * shade[..., None]
-        shaded += 255.0 * (specular[..., None] * 1.5)
-        shaded += (base_color * 0.35)[None, None, :] * rim[..., None]
-        shaded = np.clip(shaded, 0.0, 255.0)
+        # Backface culling (skip triangles facing away from the camera) +
+        # painter's algorithm (draw far-to-near) — enough for this mostly-
+        # convex, spiky-blob shape without needing a real z-buffer.
+        visible = normals[:, 2] > 0.02
+        depth = (pa[:, 2] + pb[:, 2] + pc[:, 2]) / 3.0
+        order = np.argsort(depth)
 
-        # Soft anti-aliased edge instead of a jagged boolean silhouette.
-        alpha = np.clip((r_eff - r) / 0.02, 0.0, 1.0)[..., None]
-        white = np.array([250.0, 250.0, 252.0], dtype=np.float32)
-        rgb = (white * (1 - alpha) + shaded * alpha).astype(np.uint8)
-
-        self._blit_field_square(target, rgb, w, h, bg=(250, 250, 252))
+        target.fill((250, 250, 252))
+        for i in order:
+            if not visible[i]:
+                continue
+            pts = (screen[fa[i]], screen[fb[i]], screen[fc[i]])
+            pygame.draw.polygon(target, tuple(int(c) for c in colors[i]), pts)
 
     # -- metaballs: organic blobs from a summed-field, upscaled -------
 
@@ -384,18 +432,6 @@ class VisualRenderer:
         surf = pygame.surfarray.make_surface(arr)
         surf = pygame.transform.smoothscale(surf, (w, h))
         target.blit(surf, (0, 0))
-
-    def _blit_field_square(self, target, rgb_hw3, w, h, bg):
-        """Like _blit_field, but preserves the field's square aspect ratio
-        (scaled to fit, centered) instead of stretching it to fill a
-        non-square window — needed for anything meant to read as a round
-        3D object rather than a full-bleed grid/texture."""
-        target.fill(bg)
-        size = min(w, h)
-        arr = np.transpose(rgb_hw3, (1, 0, 2))
-        surf = pygame.surfarray.make_surface(arr)
-        surf = pygame.transform.smoothscale(surf, (size, size))
-        target.blit(surf, ((w - size) // 2, (h - size) // 2))
 
     # -- mosaic: bold blocky 2D equalizer grid -------------------------
 

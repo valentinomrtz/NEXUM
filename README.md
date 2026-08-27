@@ -81,12 +81,15 @@ los mismos tres:
   columna "prendida" según su banda de frecuencia.
 - **thermal** — espectrograma (waterfall) coloreado con paleta térmica
   (negro → púrpura → rojo → naranja → blanco), como una cámara de calor.
-- **ferrofluid** — una **esfera en 3D falso** (sin motor 3D real: un campo
-  de altura por píxel + normales + una luz fija, el truco clásico de
-  "fake sphere shading" hecho en `numpy` en vez de GLSL) sobre **fondo
-  blanco**, con brillo especular y sombreado real. Le crecen púas con los
-  agudos y pulsa con los graves, como una escultura de ferrofluido/mercurio
-  líquido bajo luz de estudio.
+- **ferrofluid** — un **modelo 3D real**: una malla de esfera icosaédrica
+  (642 vértices, 1280 triángulos) cuyos vértices se desplazan en 3D según
+  ~42 "ejes de púa" repartidos por toda la superficie (cada uno reacciona
+  a graves/medios/agudos), gira sobre su eje de forma continua, se proyecta
+  con perspectiva de cámara real, y se rasteriza triángulo por triángulo
+  con normal e iluminación por cara (`vj_visuals/mesh3d.py` genera la
+  malla; no usa OpenGL, todo corre por software con `numpy`+`pygame`).
+  Sobre **fondo blanco**, como una escultura de ferrofluido bajo luz de
+  estudio, girando y erizándose al ritmo de la música.
 - **metaballs** — blobs orgánicos que se estiran y se funden entre sí
   (campo escalar sumado, técnica clásica de "molecules"/metaballs).
 - **mosaic** — grid de bloques grandes y contrastados (estilo brutalista/
