@@ -91,6 +91,7 @@ class VisualRenderer:
         self._ff_verts = self._ff_faces = None
         self._ff_face_a = self._ff_face_b = self._ff_face_c = None
         self._ff_spike_axes = None
+        self._ff_face_noise = None
         self._ff_rot = 0.0
 
         self._build_fade_surface()
@@ -322,15 +323,15 @@ class VisualRenderer:
         axis_band = bands[np.arange(n_axes) % 3]
         axis_phase = np.arange(n_axes, dtype=np.float32) * 2.399963  # golden-angle spacing
         wobble = 0.5 + 0.5 * np.sin(self._time * (0.7 + 0.13 * np.arange(n_axes)) + axis_phase)
-        axis_height = 0.1 + axis_band * (0.35 + 0.65 * wobble) * 0.55
+        axis_height = 0.06 + axis_band * (0.3 + 0.7 * wobble) * 0.95
 
-        influence = np.clip(verts @ axes.T, 0.0, None) ** 14  # (V, n_axes), narrow per-spike falloff
+        influence = np.clip(verts @ axes.T, 0.0, None) ** 26  # (V, n_axes), narrow -> sharp, pointed spikes
         # max (not sum) across axes: each vertex is pulled by whichever
         # single spike dominates it, so peaks stay peaks and valleys stay
         # low instead of every spike's influence piling up everywhere.
         spike_field = (influence * axis_height[None, :]).max(axis=1)
 
-        base_radius = 0.55 * (1.0 + frame["bass"] * 0.12)
+        base_radius = 0.48 * (1.0 + frame["bass"] * 0.1)
         radius = base_radius + spike_field
         positions = verts * radius[:, None]  # (V, 3) local-space displaced positions
 
@@ -361,19 +362,34 @@ class VisualRenderer:
         normals = np.cross(pb - pa, pc - pa)
         normals /= np.linalg.norm(normals, axis=1, keepdims=True) + 1e-9
 
+        # Real ferrofluid reads as an almost-black, wet/oily surface: a dark
+        # body with sharp glinting highlights, not a uniformly bright,
+        # evenly-lit gem. Two specular lobes (broad sheen + a tight glint)
+        # sell the "wet liquid metal" look; a per-face brightness jitter
+        # (fixed, not animated) breaks up the perfectly smooth facets into
+        # something closer to a rough/hammered liquid texture.
         light = np.array([-0.5, -0.35, 0.8], dtype=np.float32)
         light /= np.linalg.norm(light)
         view = np.array([0.0, 0.0, 1.0], dtype=np.float32)
-        diffuse = np.clip(normals @ light, 0.0, 1.0)
+        n_dot_l = np.clip(normals @ light, 0.0, 1.0)
         half_vec = light + view
         half_vec /= np.linalg.norm(half_vec)
-        specular = np.clip(normals @ half_vec, 0.0, 1.0) ** 42
+        n_dot_h = np.clip(normals @ half_vec, 0.0, 1.0)
+        specular = n_dot_h ** 12 * 0.35 + n_dot_h ** 70 * 2.2
+        rim = np.clip(1.0 - normals[:, 2], 0.0, 1.0) ** 2.5
+
+        if self._ff_face_noise is None or len(self._ff_face_noise) != len(fa):
+            self._ff_face_noise = np.random.default_rng(7).uniform(0.72, 1.18, size=len(fa)).astype(np.float32)
 
         sat = self.settings.saturation
         bri = self.settings.brightness
-        base_color = np.array(_hsv_color(self.hue, sat, min(1.0, bri + 0.1)), dtype=np.float32)
-        shade = 0.15 + diffuse * 0.85
-        colors = base_color[None, :] * shade[:, None] + 255.0 * (specular[:, None] * 1.4)
+        hue_color = np.array(_hsv_color(self.hue, sat, min(1.0, bri + 0.1)), dtype=np.float32)
+        body_color = hue_color * 0.22  # dark, hue-tinted body — not a bright flat color
+
+        diffuse_shade = (0.05 + n_dot_l ** 1.6 * 0.55) * self._ff_face_noise
+        colors = body_color[None, :] * diffuse_shade[:, None]
+        colors += 255.0 * specular[:, None]
+        colors += (hue_color * 0.25)[None, :] * rim[:, None]
         colors = np.clip(colors, 0, 255).astype(np.int32)
 
         # Backface culling (skip triangles facing away from the camera) +

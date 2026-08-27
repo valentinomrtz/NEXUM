@@ -88,8 +88,12 @@ los mismos tres:
   con perspectiva de cámara real, y se rasteriza triángulo por triángulo
   con normal e iluminación por cara (`vj_visuals/mesh3d.py` genera la
   malla; no usa OpenGL, todo corre por software con `numpy`+`pygame`).
-  Sobre **fondo blanco**, como una escultura de ferrofluido bajo luz de
-  estudio, girando y erizándose al ritmo de la música.
+  Material oscuro/casi negro con brillos especulares nítidos en dos capas
+  (sheen ancho + glint puntual) y una textura rugosa por cara — no un
+  color plano parejo — para leerse como líquido metálico mojado en vez de
+  una gema. Sobre **fondo blanco**, como una escultura de ferrofluido bajo
+  luz de estudio, girando y erizándose con púas afiladas al ritmo de la
+  música.
 - **metaballs** — blobs orgánicos que se estiran y se funden entre sí
   (campo escalar sumado, técnica clásica de "molecules"/metaballs).
 - **mosaic** — grid de bloques grandes y contrastados (estilo brutalista/
