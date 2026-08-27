@@ -60,13 +60,38 @@ Por defecto se conecta al **audio de salida del sistema** (loopback de la
 tarjeta de sonido en uso) y arranca en el preset "Classic". Controles en la
 ventana:
 
-- `1` `2` `3` — cambiar de modo visual (barras / anillos radiales / partículas)
+- `1`-`9` — cambiar de modo visual (9 en total, ver abajo)
 - `C` — mostrar/ocultar el **panel de controles** (colores, velocidad,
   frecuencias, y la lista de presets)
 - `[` / `]` — preset anterior / siguiente (sin necesidad de abrir el panel)
 - `F` — pantalla completa
 - `H` — mostrar/ocultar el panel de medidores (nivel, graves/medios/agudos, BPM)
 - `Q` / `Esc` — salir
+
+### Los 9 modos visuales
+
+Además de los tres originales (**bars** = espectro de barras, **radial** =
+anillos concéntricos, **particles** = partículas flotantes), hay seis más,
+cada uno un algoritmo de render distinto — no son variaciones de color de
+los mismos tres:
+
+- **kaleidoscope** — formas reactivas al audio espejadas y rotadas en
+  segmentos simétricos alrededor del centro.
+- **halftone** — grid de puntos tipo VU-meter/impresión offset, cada
+  columna "prendida" según su banda de frecuencia.
+- **thermal** — espectrograma (waterfall) coloreado con paleta térmica
+  (negro → púrpura → rojo → naranja → blanco), como una cámara de calor.
+- **ferrofluid** — un blob central con púas que crecen con los agudos y
+  pulsan con los graves, como un ferrofluido magnético.
+- **metaballs** — blobs orgánicos que se estiran y se funden entre sí
+  (campo escalar sumado, técnica clásica de "molecules"/metaballs).
+- **mosaic** — grid de bloques grandes y contrastados (estilo brutalista/
+  pixelado) en vez de una fila de barras.
+
+(Inspirados en las categorías reales de herramientas del sitio de
+referencia — Kaleidoscope, Halftone, Ferrofluid/Ferrofluid Spikes,
+Metaball/Molecules, Thermal, Pixelator/Brutalist — reimplementadas acá
+desde cero en `pygame`/`numpy` en vez de sus shaders WebGL originales.)
 
 ### Panel de controles (`C`)
 

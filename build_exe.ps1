@@ -18,7 +18,7 @@ Write-Host "Installing PyInstaller..."
 pip install --quiet pyinstaller
 
 Write-Host "Building VJVisualsGenerator.exe (this can take a minute)..."
-pyinstaller --onefile --name VJVisualsGenerator --collect-all soundcard --collect-all pygame main.py
+pyinstaller --onefile --name VJVisualsGenerator --collect-all soundcard --collect-all pygame --collect-all numpy main.py
 
 if (Test-Path "dist\VJVisualsGenerator.exe") {
     Write-Host ""

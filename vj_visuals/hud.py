@@ -45,7 +45,7 @@ class Hud:
         bpm_text = f"BPM: {round(frame['bpm'])}" if frame["bpm"] > 0 else "BPM: --"
         self._text(screen, bpm_text, (x, y), self.font, FG)
         y += 22
-        self._text(screen, f"Mode: {mode}  (1/2/3)", (x, y), self.font, MUTED)
+        self._text(screen, f"Mode: {mode}  (1-9, [ ])", (x, y), self.font, MUTED)
         y += 18
         self._text(screen, "F fullscreen · H hide · C controls · Q quit", (x, y), self.font, MUTED)
 

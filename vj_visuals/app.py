@@ -114,7 +114,11 @@ def main(argv=None):
 
     source_label = f"Source: {args.source}" + (f" ({args.device})" if args.device else "")
 
-    mode_keys = {pygame.K_1: "bars", pygame.K_2: "radial", pygame.K_3: "particles"}
+    number_keys = [
+        pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5,
+        pygame.K_6, pygame.K_7, pygame.K_8, pygame.K_9,
+    ]
+    mode_keys = dict(zip(number_keys, MODES))
     running = True
     try:
         while running:

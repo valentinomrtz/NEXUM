@@ -29,7 +29,7 @@ jobs:
 
       - name: Build EXE
         run: |
-          pyinstaller --onefile --name VJVisualsGenerator --collect-all soundcard --collect-all pygame main.py
+          pyinstaller --onefile --name VJVisualsGenerator --collect-all soundcard --collect-all pygame --collect-all numpy main.py
 
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
