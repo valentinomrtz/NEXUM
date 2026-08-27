@@ -81,8 +81,12 @@ los mismos tres:
   columna "prendida" según su banda de frecuencia.
 - **thermal** — espectrograma (waterfall) coloreado con paleta térmica
   (negro → púrpura → rojo → naranja → blanco), como una cámara de calor.
-- **ferrofluid** — un blob central con púas que crecen con los agudos y
-  pulsan con los graves, como un ferrofluido magnético.
+- **ferrofluid** — una **esfera en 3D falso** (sin motor 3D real: un campo
+  de altura por píxel + normales + una luz fija, el truco clásico de
+  "fake sphere shading" hecho en `numpy` en vez de GLSL) sobre **fondo
+  blanco**, con brillo especular y sombreado real. Le crecen púas con los
+  agudos y pulsa con los graves, como una escultura de ferrofluido/mercurio
+  líquido bajo luz de estudio.
 - **metaballs** — blobs orgánicos que se estiran y se funden entre sí
   (campo escalar sumado, técnica clásica de "molecules"/metaballs).
 - **mosaic** — grid de bloques grandes y contrastados (estilo brutalista/
@@ -92,6 +96,15 @@ los mismos tres:
 referencia — Kaleidoscope, Halftone, Ferrofluid/Ferrofluid Spikes,
 Metaball/Molecules, Thermal, Pixelator/Brutalist — reimplementadas acá
 desde cero en `pygame`/`numpy` en vez de sus shaders WebGL originales.)
+
+### Transiciones entre visuales
+
+Cada vez que cambia el modo (tecla `1`-`9`, botón de forma en el panel,
+`[`/`]`, o al aplicar un preset), la app hace un **crossfade** de ~0.2-0.3s
+entre lo que se veía y el nuevo modo, en vez de un corte seco — se ve el
+visual anterior desvanecerse mientras el nuevo aparece encima. Los cambios
+de color/velocidad/frecuencia (sliders) siguen siendo instantáneos, ya que
+esos no cortan la continuidad visual.
 
 ### Panel de controles (`C`)
 

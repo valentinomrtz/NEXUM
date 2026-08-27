@@ -1,4 +1,5 @@
-"""Pygame renderer with nine audio-reactive visual modes.
+"""Pygame renderer with nine audio-reactive visual modes, plus a crossfade
+transition whenever the active mode changes.
 
 bars/radial/particles are simple shape-mapping visualizers; the other six
 (kaleidoscope, halftone, thermal, ferrofluid, metaballs, mosaic) are
@@ -7,7 +8,8 @@ site (kaleidoscope grid/mirror controls, a "Halftone" tool, "Ferrofluid" /
 "Ferrofluid Spikes" tools, a "Metaball" ("Molecules") tool, a "Thermal"
 tool, and "Pixelator"/"Brutalist" blocky tools) reimplemented from scratch
 here as real-time, pure-pygame/numpy renderers rather than the WebGL
-shaders that site uses.
+shaders that site uses. "ferrofluid" fakes real 3D shading (a per-pixel
+height-field + lighting normal, no 3D engine) for a lit, shiny sphere look.
 """
 import colorsys
 import math
@@ -23,6 +25,12 @@ MODES = (
     "bars", "radial", "particles",
     "kaleidoscope", "halftone", "thermal", "ferrofluid", "metaballs", "mosaic",
 )
+
+# Modes that paint the whole frame themselves each call (a field/image, not
+# incremental shapes) — they skip the shared dark trail background.
+_FULL_REDRAW_MODES = ("thermal", "metaballs", "ferrofluid")
+
+TRANSITION_FRAMES = 26  # ~0.2-0.3s of real time at 90-120fps
 
 
 def _hsv_color(hue_deg, s, v):
@@ -60,22 +68,32 @@ class VisualRenderer:
         self.screen = screen
         self.settings = settings or VisualSettings()
         self.mode = mode
+        self._last_mode = mode
         self.hue = 200.0
         self.particles = [Particle() for _ in range(n_particles)]
         self._fade = None
+        self._draw_surface = None
         self._time = 0.0
+
+        self._transition_active = False
+        self._transition_from = None
+        self._transition_frame = 0
 
         self._kaleido_seed = None
         self._thermal_hist = None
         self._mb_field_shape = None
         self._mb_xx = None
         self._mb_yy = None
+        self._ff_field_size = None
+        self._ff_nx = self._ff_ny = self._ff_r = self._ff_theta = None
 
         self._build_fade_surface()
 
     def resize(self, w, h):
         self.screen = pygame.display.get_surface()
         self._build_fade_surface()
+        self._draw_surface = None  # lazily rebuilt at the new size
+        self._transition_active = False
 
     def _build_fade_surface(self):
         w, h = self.screen.get_size()
@@ -93,15 +111,37 @@ class VisualRenderer:
             self.hue + (0.15 + frame["bass"] * 0.6 + (12 if frame["beat"] else 0)) * hue_speed
         ) % 360
 
-        draw = self._DRAWERS.get(self.mode, VisualRenderer._draw_bars)
+        if self.mode != self._last_mode:
+            # Snapshot whatever's currently on screen so the new mode can
+            # crossfade in over it instead of hard-cutting.
+            self._transition_from = self.screen.copy()
+            self._transition_frame = 0
+            self._transition_active = True
+            self._last_mode = self.mode
 
-        # The two grid/field modes paint the entire frame themselves (no
-        # trail needed — the "history" is baked into the image already).
-        if self.mode not in ("thermal", "metaballs"):
+        if self._draw_surface is None or self._draw_surface.get_size() != (w, h):
+            self._draw_surface = pygame.Surface((w, h))
+
+        target = self._draw_surface
+        if self.mode not in _FULL_REDRAW_MODES:
             self._fade.set_alpha(140 if frame["beat"] else 56)
-            self.screen.blit(self._fade, (0, 0))
+            target.blit(self._fade, (0, 0))
 
-        draw(self, frame, w, h)
+        draw = self._DRAWERS.get(self.mode, VisualRenderer._draw_bars)
+        draw(self, target, frame, w, h)
+
+        if self._transition_active:
+            progress = min(1.0, self._transition_frame / TRANSITION_FRAMES)
+            self._transition_frame += 1
+            self.screen.blit(self._transition_from, (0, 0))
+            target.set_alpha(int(255 * progress))
+            self.screen.blit(target, (0, 0))
+            target.set_alpha(255)
+            if progress >= 1.0:
+                self._transition_active = False
+                self._transition_from = None
+        else:
+            self.screen.blit(target, (0, 0))
 
         if frame["beat"]:
             flash = pygame.Surface((w, h))
@@ -111,7 +151,7 @@ class VisualRenderer:
 
     # -- simple shape-mapping modes -----------------------------------
 
-    def _draw_bars(self, frame, w, h):
+    def _draw_bars(self, target, frame, w, h):
         spectrum = frame.get("spectrum")
         if spectrum is None or len(spectrum) == 0:
             return
@@ -126,11 +166,11 @@ class VisualRenderer:
             hue = self.hue + i * (360 / bars) * 0.4
             color = _hsv_color(hue, sat, bri + v * 0.2)
             pygame.draw.rect(
-                self.screen, color,
+                target, color,
                 (int(i * bw + 1), int(h - bar_h), max(1, int(bw - 2)), int(bar_h)),
             )
 
-    def _draw_radial(self, frame, w, h):
+    def _draw_radial(self, target, frame, w, h):
         sat = self.settings.saturation
         bri = self.settings.brightness
         cx, cy = w / 2, h / 2
@@ -141,14 +181,14 @@ class VisualRenderer:
             hue = self.hue + ring * 60
             color = _hsv_color(hue, sat, bri + 0.05)
             width = max(1, int(2 + energy * 10))
-            pygame.draw.circle(self.screen, color, (int(cx), int(cy)), max(1, int(radius)), width)
+            pygame.draw.circle(target, color, (int(cx), int(cy)), max(1, int(radius)), width)
 
         if frame["beat"]:
             pygame.draw.circle(
-                self.screen, (255, 255, 255), (int(cx), int(cy)), max(1, int(base_r * 1.6)), 4
+                target, (255, 255, 255), (int(cx), int(cy)), max(1, int(base_r * 1.6)), 4
             )
 
-    def _draw_particles(self, frame, w, h):
+    def _draw_particles(self, target, frame, w, h):
         sat = self.settings.saturation
         bri = self.settings.brightness
         speed_mul = (1 + frame["level"] * 6 + (4 if frame["beat"] else 0)) * self.settings.motion_speed
@@ -166,11 +206,11 @@ class VisualRenderer:
             r = p.r * (1 + frame["bass"] * 5 + (3 if frame["beat"] else 0))
             hue = self.hue + px * 0.1
             color = _hsv_color(hue, sat, bri + 0.1)
-            pygame.draw.circle(self.screen, color, (int(px), int(py)), max(1, int(r)))
+            pygame.draw.circle(target, color, (int(px), int(py)), max(1, int(r)))
 
     # -- kaleidoscope: mirrored/rotated wedge of reactive shapes ------
 
-    def _draw_kaleidoscope(self, frame, w, h):
+    def _draw_kaleidoscope(self, target, frame, w, h):
         sat = self.settings.saturation
         bri = self.settings.brightness
         size = max(2, int(min(w, h) * 0.55))
@@ -196,11 +236,11 @@ class VisualRenderer:
             img = pygame.transform.flip(seed, True, False) if i % 2 else seed
             rotated = pygame.transform.rotate(img, rot_step * i + self.hue * 0.15)
             rect = rotated.get_rect(center=(w / 2, h / 2))
-            self.screen.blit(rotated, rect, special_flags=pygame.BLEND_RGBA_ADD)
+            target.blit(rotated, rect, special_flags=pygame.BLEND_RGBA_ADD)
 
     # -- halftone: dot-matrix columns lit like a VU meter -------------
 
-    def _draw_halftone(self, frame, w, h):
+    def _draw_halftone(self, target, frame, w, h):
         spectrum = frame.get("spectrum")
         if spectrum is None or len(spectrum) == 0:
             return
@@ -223,11 +263,11 @@ class VisualRenderer:
                 color = _hsv_color(hue, sat, min(1.0, bri + local * 0.15))
                 cx = gx * cell_w + cell_w / 2
                 cy = gy * cell_h + cell_h / 2
-                pygame.draw.circle(self.screen, color, (int(cx), int(cy)), max(1, int(r)))
+                pygame.draw.circle(target, color, (int(cx), int(cy)), max(1, int(r)))
 
     # -- thermal: scrolling spectrogram through a heat-map palette ----
 
-    def _draw_thermal(self, frame, w, h):
+    def _draw_thermal(self, target, frame, w, h):
         spectrum = frame.get("spectrum")
         if spectrum is None or len(spectrum) == 0:
             return
@@ -241,34 +281,70 @@ class VisualRenderer:
         self._thermal_hist[-1] = row
 
         rgb = _thermal_rgb(self._thermal_hist)
-        self._blit_field(rgb, w, h)
+        self._blit_field(target, rgb, w, h)
 
-    # -- ferrofluid: spiky pulsing blob outline ------------------------
+    # -- ferrofluid: fake-3D lit sphere with audio-driven spikes ------
+    #
+    # No 3D engine involved: a height field z(x,y) = sqrt(R(theta)^2 - r^2)
+    # over a disc gives a hemisphere; its per-pixel gradient is a surface
+    # normal, and a standard Lambert+specular dot-product against a fixed
+    # light direction produces real-looking shading — the classic "fake
+    # sphere" shader trick, done here in numpy instead of GLSL.
 
-    def _draw_ferrofluid(self, frame, w, h):
+    def _draw_ferrofluid(self, target, frame, w, h):
+        grid = 240
+        if self._ff_field_size != grid:
+            yy, xx = np.mgrid[0:grid, 0:grid]
+            self._ff_nx = (xx / (grid - 1) * 2 - 1).astype(np.float32)
+            self._ff_ny = (yy / (grid - 1) * 2 - 1).astype(np.float32)
+            self._ff_r = np.sqrt(self._ff_nx ** 2 + self._ff_ny ** 2)
+            self._ff_theta = np.arctan2(self._ff_ny, self._ff_nx)
+            self._ff_field_size = grid
+
+        r, theta = self._ff_r, self._ff_theta
+
+        spikes = 5 + int(frame["treble"] * 10)
+        base_radius = 0.6 * (1 + frame["bass"] * 0.18)
+        wave = np.sin(theta * spikes + self._time * 1.5)
+        spike_amt = np.clip(wave, 0.0, None) ** 2
+        r_eff = base_radius + spike_amt * 0.3 * (0.3 + frame["level"])
+
+        z = np.sqrt(np.clip(r_eff ** 2 - r ** 2, 0.0, None))
+        # np.gradient defaults to "per array index", not "per unit of the
+        # nx/ny coordinate space" (which spans -1..1 over `grid` samples) —
+        # without this spacing, slopes come out ~grid/2x too small and the
+        # sphere reads as flat instead of shaded.
+        dzdy, dzdx = np.gradient(z, 2.0 / (grid - 1))
+        inv_len = 1.0 / np.sqrt(dzdx ** 2 + dzdy ** 2 + 1.0)
+        nx3, ny3, nz3 = -dzdx * inv_len, -dzdy * inv_len, inv_len
+
+        light = np.array([-0.55, -0.5, 0.67], dtype=np.float32)
+        light /= np.linalg.norm(light)
+        n_dot_l = np.clip(nx3 * light[0] + ny3 * light[1] + nz3 * light[2], 0.0, 1.0)
+        diffuse = n_dot_l
+        specular = n_dot_l ** 40
+        rim = np.clip(1.0 - nz3, 0.0, 1.0) ** 3  # fresnel-ish glow near the silhouette edge
+
         sat = self.settings.saturation
         bri = self.settings.brightness
-        cx, cy = w / 2, h / 2
-        base_r = min(w, h) * 0.16
-        n_points = 72
-        spikes = 5 + int(frame["treble"] * 10)
+        base_color = np.array(_hsv_color(self.hue, sat, min(1.0, bri + 0.1)), dtype=np.float32)
 
-        points = []
-        for i in range(n_points):
-            theta = i / n_points * 2 * math.pi
-            wave = math.sin(theta * spikes + self._time * 1.5)
-            spike_amt = max(0.0, wave) ** 2
-            r = base_r * (1 + frame["bass"] * 0.7) + spike_amt * base_r * 1.6 * (0.3 + frame["level"])
-            points.append((cx + math.cos(theta) * r, cy + math.sin(theta) * r))
+        shade = 0.12 + diffuse * 0.95
+        shaded = base_color[None, None, :] * shade[..., None]
+        shaded += 255.0 * (specular[..., None] * 1.5)
+        shaded += (base_color * 0.35)[None, None, :] * rim[..., None]
+        shaded = np.clip(shaded, 0.0, 255.0)
 
-        color = _hsv_color(self.hue, sat, min(1.0, bri + 0.05))
-        pygame.draw.polygon(self.screen, color, points)
-        outline = tuple(max(0, c - 70) for c in color)
-        pygame.draw.polygon(self.screen, outline, points, 2)
+        # Soft anti-aliased edge instead of a jagged boolean silhouette.
+        alpha = np.clip((r_eff - r) / 0.02, 0.0, 1.0)[..., None]
+        white = np.array([250.0, 250.0, 252.0], dtype=np.float32)
+        rgb = (white * (1 - alpha) + shaded * alpha).astype(np.uint8)
+
+        self._blit_field_square(target, rgb, w, h, bg=(250, 250, 252))
 
     # -- metaballs: organic blobs from a summed-field, upscaled -------
 
-    def _draw_metaballs(self, frame, w, h):
+    def _draw_metaballs(self, target, frame, w, h):
         grid_w, grid_h = 160, 90
         if self._mb_field_shape != (grid_w, grid_h):
             yy, xx = np.mgrid[0:grid_h, 0:grid_w]
@@ -289,7 +365,7 @@ class VisualRenderer:
 
         t_norm = np.clip(field * 0.9, 0.0, 1.0)
         rgb = self._hue_ramp_rgb(t_norm)
-        self._blit_field(rgb, w, h)
+        self._blit_field(target, rgb, w, h)
 
     def _hue_ramp_rgb(self, t):
         sat = self.settings.saturation
@@ -303,15 +379,27 @@ class VisualRenderer:
         c = np.where(t3 < 0.5, lo_half, hi_half)
         return np.clip(c, 0, 255).astype(np.uint8)
 
-    def _blit_field(self, rgb_hw3, w, h):
+    def _blit_field(self, target, rgb_hw3, w, h):
         arr = np.transpose(rgb_hw3, (1, 0, 2))  # (rows,cols,3) -> (width,height,3) for surfarray
         surf = pygame.surfarray.make_surface(arr)
         surf = pygame.transform.smoothscale(surf, (w, h))
-        self.screen.blit(surf, (0, 0))
+        target.blit(surf, (0, 0))
+
+    def _blit_field_square(self, target, rgb_hw3, w, h, bg):
+        """Like _blit_field, but preserves the field's square aspect ratio
+        (scaled to fit, centered) instead of stretching it to fill a
+        non-square window — needed for anything meant to read as a round
+        3D object rather than a full-bleed grid/texture."""
+        target.fill(bg)
+        size = min(w, h)
+        arr = np.transpose(rgb_hw3, (1, 0, 2))
+        surf = pygame.surfarray.make_surface(arr)
+        surf = pygame.transform.smoothscale(surf, (size, size))
+        target.blit(surf, ((w - size) // 2, (h - size) // 2))
 
     # -- mosaic: bold blocky 2D equalizer grid -------------------------
 
-    def _draw_mosaic(self, frame, w, h):
+    def _draw_mosaic(self, target, frame, w, h):
         spectrum = frame.get("spectrum")
         if spectrum is None or len(spectrum) == 0:
             return
@@ -333,7 +421,7 @@ class VisualRenderer:
                 rw, rh = cell_w * scale, cell_h * scale
                 rx = gx * cell_w + (cell_w - rw) / 2
                 ry = gy * cell_h + (cell_h - rh) / 2
-                pygame.draw.rect(self.screen, color, (int(rx), int(ry), max(1, int(rw)), max(1, int(rh))))
+                pygame.draw.rect(target, color, (int(rx), int(ry), max(1, int(rw)), max(1, int(rh))))
 
     _DRAWERS = {
         "bars": _draw_bars,
