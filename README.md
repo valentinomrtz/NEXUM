@@ -68,10 +68,10 @@ ventana:
 - `H` — mostrar/ocultar el panel de medidores (nivel, graves/medios/agudos, BPM)
 - `Q` / `Esc` — salir
 
-### Los 9 modos visuales
+### Los 10 modos visuales
 
 Además de los tres originales (**bars** = espectro de barras, **radial** =
-anillos concéntricos, **particles** = partículas flotantes), hay seis más,
+anillos concéntricos, **particles** = partículas flotantes), hay siete más,
 cada uno un algoritmo de render distinto — no son variaciones de color de
 los mismos tres:
 
@@ -98,11 +98,20 @@ los mismos tres:
   (campo escalar sumado, técnica clásica de "molecules"/metaballs).
 - **mosaic** — grid de bloques grandes y contrastados (estilo brutalista/
   pixelado) en vez de una fila de barras.
+- **sand** — una **simulación física real de cimática** (patrones de
+  Chladni): 5000 granos de arena migran sobre la ecuación real de una
+  placa vibrante, `A(x,y) = sin(mπx)sin(nπy) − sin(nπx)sin(mπy)`, alejándose
+  de las zonas ruidosas (antinodos) y asentándose en las líneas donde la
+  placa queda quieta (nodos) — el mismo fenómeno del clásico experimento
+  de "arena sobre un parlante". Los modos de vibración (m, n) los manejan
+  los graves y los agudos de la música en vivo, así que el dibujo que
+  forma la arena se reorganiza constantemente con el tema que suene.
 
 (Inspirados en las categorías reales de herramientas del sitio de
 referencia — Kaleidoscope, Halftone, Ferrofluid/Ferrofluid Spikes,
 Metaball/Molecules, Thermal, Pixelator/Brutalist — reimplementadas acá
-desde cero en `pygame`/`numpy` en vez de sus shaders WebGL originales.)
+desde cero en `pygame`/`numpy` en vez de sus shaders WebGL originales,
+más `sand`, que no está en el sitio de referencia.)
 
 ### Transiciones entre visuales
 
@@ -115,7 +124,7 @@ esos no cortan la continuidad visual.
 
 ### Panel de controles (`C`)
 
-Arriba de todo, una grilla **Shape** con los 9 modos — click en cualquiera
+Arriba de todo, una grilla **Shape** con los 10 modos — click en cualquiera
 para cambiar la forma al instante, sin tocar el audio ni el resto de la
 configuración. Debajo, sliders para **Hue Speed**, **Saturation**,
 **Brightness** (color), **Motion Speed**, **Reactivity** (velocidad/
@@ -125,13 +134,18 @@ alimentan los visuales), y **Beat Sensitivity**. Forma y color son
 totalmente independientes: podés dejar un preset y cambiarle solo la
 forma, solo el color, o ambos, en cualquier momento, en vivo.
 
-Más abajo, una lista scrolleable con **36 presets** (4 por cada uno de
-los 9 modos — Neon Pulse, Deep Bass Ocean, Strobe Riot, Acid Rave,
+Más abajo, una lista scrolleable con **40 presets** (4 por cada uno de
+los 10 modos — Neon Pulse, Deep Bass Ocean, Strobe Riot, Acid Rave,
 Monochrome Pulse, Rainbow Storm, Nebula Bloom, Aurora Borealis, Prism
-Break, etc.) — cada uno define modo visual + toda la combinación de
-sliders de una. Click en uno de la lista, o `[`/`]` para ir pasando; una
-vez aplicado, seguís pudiendo retocarlo con los botones de forma y los
-sliders sin perder el resto.
+Break, Cymatics, etc.), cada uno con un pequeño círculo de color como
+identificador visual — cada preset define modo visual + toda la
+combinación de sliders de una. Click en uno de la lista, o `[`/`]` para
+ir pasando; una vez aplicado, seguís pudiendo retocarlo con los botones
+de forma y los sliders sin perder el resto.
+
+El panel y el HUD de medidores tienen bordes redondeados, jerarquía
+tipográfica y estados de hover — no son solo funcionales, están pensados
+para verse como parte de la app y no como una capa de debug encima.
 
 Otras opciones:
 

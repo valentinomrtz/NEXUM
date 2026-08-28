@@ -1,16 +1,19 @@
-"""Pygame renderer with nine audio-reactive visual modes, plus a crossfade
+"""Pygame renderer with ten audio-reactive visual modes, plus a crossfade
 transition whenever the active mode changes.
 
-bars/radial/particles are simple shape-mapping visualizers; the other six
-(kaleidoscope, halftone, thermal, ferrofluid, metaballs, mosaic) are
-inspired by the actual tool categories of a reference VJ/motion-graphics
-site (kaleidoscope grid/mirror controls, a "Halftone" tool, "Ferrofluid" /
-"Ferrofluid Spikes" tools, a "Metaball" ("Molecules") tool, a "Thermal"
-tool, and "Pixelator"/"Brutalist" blocky tools) reimplemented from scratch
-here as real-time, pure-pygame/numpy renderers rather than the WebGL
-shaders that site uses. "ferrofluid" is an actual 3D model — a displaced
-icosphere mesh, rotated, projected with perspective, and rasterized with
-real per-face lighting — not a 2D image; see mesh3d.py.
+bars/radial/particles are simple shape-mapping visualizers; kaleidoscope,
+halftone, thermal, ferrofluid, metaballs and mosaic are inspired by the
+actual tool categories of a reference VJ/motion-graphics site (kaleidoscope
+grid/mirror controls, a "Halftone" tool, "Ferrofluid"/"Ferrofluid Spikes"
+tools, a "Metaball" ("Molecules") tool, a "Thermal" tool, and "Pixelator"/
+"Brutalist" blocky tools) reimplemented from scratch here as real-time,
+pure-pygame/numpy renderers rather than the WebGL shaders that site uses.
+"ferrofluid" is an actual 3D model — a displaced icosphere mesh, rotated,
+projected with perspective, and rasterized with real per-face lighting —
+not a 2D image; see mesh3d.py. "sand" is a real Chladni-plate cymatics
+simulation: thousands of sand-grain particles physically migrate away
+from a vibrating plate's antinodes toward its nodal lines, whose shape is
+driven by the music, not a decorative pattern.
 """
 import colorsys
 import math
@@ -26,11 +29,12 @@ from .settings import VisualSettings
 MODES = (
     "bars", "radial", "particles",
     "kaleidoscope", "halftone", "thermal", "ferrofluid", "metaballs", "mosaic",
+    "sand",
 )
 
 # Modes that paint the whole frame themselves each call (a field/image, not
 # incremental shapes) — they skip the shared dark trail background.
-_FULL_REDRAW_MODES = ("thermal", "metaballs", "ferrofluid")
+_FULL_REDRAW_MODES = ("thermal", "metaballs", "ferrofluid", "sand")
 
 TRANSITION_FRAMES = 26  # ~0.2-0.3s of real time at 90-120fps
 
@@ -93,6 +97,11 @@ class VisualRenderer:
         self._ff_spike_axes = None
         self._ff_face_noise = None
         self._ff_rot = 0.0
+
+        self._sand_pos = None
+        self._sand_rng = None
+        self._sand_m = 3.0
+        self._sand_n = 4.0
 
         self._build_fade_surface()
 
@@ -449,6 +458,18 @@ class VisualRenderer:
         surf = pygame.transform.smoothscale(surf, (w, h))
         target.blit(surf, (0, 0))
 
+    def _blit_field_square(self, target, rgb_hw3, w, h, bg):
+        """Like _blit_field, but keeps the field's square aspect ratio
+        (scaled to fit, centered) instead of stretching it — needed for
+        anything meant to look like a physical plate/object rather than a
+        full-bleed texture."""
+        target.fill(bg)
+        size = min(w, h)
+        arr = np.transpose(rgb_hw3, (1, 0, 2))
+        surf = pygame.surfarray.make_surface(arr)
+        surf = pygame.transform.smoothscale(surf, (size, size))
+        target.blit(surf, ((w - size) // 2, (h - size) // 2))
+
     # -- mosaic: bold blocky 2D equalizer grid -------------------------
 
     def _draw_mosaic(self, target, frame, w, h):
@@ -475,6 +496,72 @@ class VisualRenderer:
                 ry = gy * cell_h + (cell_h - rh) / 2
                 pygame.draw.rect(target, color, (int(rx), int(ry), max(1, int(rw)), max(1, int(rh))))
 
+    # -- sand: Chladni-plate cymatics — sand grains physically migrate ---
+    # -- away from a vibrating plate's antinodes onto its nodal lines ----
+    #
+    # A(x,y) = sin(m*pi*x)*sin(n*pi*y) - sin(n*pi*x)*sin(m*pi*y) is the
+    # displacement of a vibrating square plate driven at mode (m, n) — the
+    # real equation behind the classic "sand on a speaker" cymatics demo.
+    # Grains are pushed down -grad(A^2), which physically drains them off
+    # the loud (high |A|) regions and settles them on the quiet nodal
+    # lines where A=0 — the shape those lines trace depends entirely on
+    # (m, n), which we drive continuously from bass (m) and treble (n), so
+    # the pattern the sand settles into keeps reorganizing with the music.
+
+    def _ensure_sand(self):
+        if self._sand_pos is not None:
+            return
+        n = 5000
+        self._sand_pos = np.random.default_rng(11).uniform(0.03, 0.97, size=(n, 2)).astype(np.float32)
+        self._sand_rng = np.random.default_rng(12)
+
+    def _draw_sand(self, target, frame, w, h):
+        self._ensure_sand()
+        pos = self._sand_pos
+
+        target_m = 1.4 + frame["bass"] * 7.0
+        target_n = 1.4 + frame["treble"] * 7.0
+        blend = 0.015 + self.settings.reactivity * 0.035
+        self._sand_m += (target_m - self._sand_m) * blend
+        self._sand_n += (target_n - self._sand_n) * blend
+        m, n = self._sand_m, self._sand_n
+
+        x, y = pos[:, 0], pos[:, 1]
+        pix, piy = np.pi * x, np.pi * y
+        sin_mx, cos_mx = np.sin(m * pix), np.cos(m * pix)
+        sin_ny, cos_ny = np.sin(n * piy), np.cos(n * piy)
+        sin_nx, cos_nx = np.sin(n * pix), np.cos(n * pix)
+        sin_my, cos_my = np.sin(m * piy), np.cos(m * piy)
+
+        amp = sin_mx * sin_ny - sin_nx * sin_my
+        d_amp_dx = m * np.pi * cos_mx * sin_ny - n * np.pi * cos_nx * sin_my
+        d_amp_dy = n * np.pi * sin_mx * cos_ny - m * np.pi * sin_nx * cos_my
+
+        step = 0.00065
+        pos[:, 0] -= amp * d_amp_dx * step
+        pos[:, 1] -= amp * d_amp_dy * step
+
+        # Vibration noise: grains skitter more on beats/loud passages,
+        # settle still and sharp during quiet ones — just like real sand.
+        shake = 0.0009 + frame["level"] * 0.006 + (0.012 if frame["beat"] else 0)
+        pos += self._sand_rng.standard_normal(pos.shape).astype(np.float32) * shake
+        np.clip(pos, 0.01, 0.99, out=pos)
+
+        grid = 260
+        xi = np.clip((pos[:, 0] * grid).astype(np.int32), 0, grid - 1)
+        yi = np.clip((pos[:, 1] * grid).astype(np.int32), 0, grid - 1)
+        density = np.zeros((grid, grid), dtype=np.float32)
+        np.add.at(density, (yi, xi), 1.0)
+        density = np.clip(density, 0.0, 1.0)
+
+        sat = self.settings.saturation
+        bri = self.settings.brightness
+        grain_color = np.array(_hsv_color(self.hue, sat * 0.6, min(1.0, bri + 0.35)), dtype=np.float32)
+        bg = np.array([9.0, 9.0, 15.0], dtype=np.float32)
+        rgb = bg[None, None, :] * (1 - density[..., None]) + grain_color[None, None, :] * density[..., None]
+
+        self._blit_field_square(target, rgb.astype(np.uint8), w, h, bg=(9, 9, 15))
+
     _DRAWERS = {
         "bars": _draw_bars,
         "radial": _draw_radial,
@@ -485,4 +572,5 @@ class VisualRenderer:
         "ferrofluid": _draw_ferrofluid,
         "metaballs": _draw_metaballs,
         "mosaic": _draw_mosaic,
+        "sand": _draw_sand,
     }
