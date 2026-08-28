@@ -100,8 +100,7 @@ class VisualRenderer:
 
         self._sand_pos = None
         self._sand_rng = None
-        self._sand_m = 3.0
-        self._sand_n = 4.0
+        self._sand_weights = None
 
         self._build_fade_surface()
 
@@ -499,14 +498,19 @@ class VisualRenderer:
     # -- sand: Chladni-plate cymatics — sand grains physically migrate ---
     # -- away from a vibrating plate's antinodes onto its nodal lines ----
     #
-    # A(x,y) = sin(m*pi*x)*sin(n*pi*y) - sin(n*pi*x)*sin(m*pi*y) is the
-    # displacement of a vibrating square plate driven at mode (m, n) — the
-    # real equation behind the classic "sand on a speaker" cymatics demo.
-    # Grains are pushed down -grad(A^2), which physically drains them off
-    # the loud (high |A|) regions and settles them on the quiet nodal
-    # lines where A=0 — the shape those lines trace depends entirely on
-    # (m, n), which we drive continuously from bass (m) and treble (n), so
-    # the pattern the sand settles into keeps reorganizing with the music.
+    # A_{m,n}(x,y) = sin(m*pi*x)*sin(n*pi*y) - sin(n*pi*x)*sin(m*pi*y) is
+    # the displacement of a vibrating square plate driven at mode (m, n) —
+    # the real equation behind the classic "sand on a speaker" cymatics
+    # demo. A real plate driven by a complex tone (not a pure sine) forms
+    # the *superposition* of every mode present in that tone — so instead
+    # of reducing the song to two numbers (bass, treble) and picking a
+    # single (m, n), we split the live spectrum into several frequency
+    # bands, assign each one a mode pair (low bands -> coarse/low modes,
+    # high bands -> fine/high modes), and sum A_{m,n} weighted by how much
+    # energy is actually in that band right now. The plate shape — and so
+    # the pattern the sand settles into — is then a direct reflection of
+    # the song's real frequency content, not a stand-in for it.
+    _SAND_MODE_PAIRS = ((2, 3), (3, 4), (4, 6), (5, 7), (6, 9), (7, 10), (8, 11))
 
     def _ensure_sand(self):
         if self._sand_pos is not None:
@@ -518,26 +522,46 @@ class VisualRenderer:
     def _draw_sand(self, target, frame, w, h):
         self._ensure_sand()
         pos = self._sand_pos
+        spectrum = frame.get("spectrum")
+        if spectrum is None or len(spectrum) == 0:
+            return
 
-        target_m = 1.4 + frame["bass"] * 7.0
-        target_n = 1.4 + frame["treble"] * 7.0
-        blend = 0.015 + self.settings.reactivity * 0.035
-        self._sand_m += (target_m - self._sand_m) * blend
-        self._sand_n += (target_n - self._sand_n) * blend
-        m, n = self._sand_m, self._sand_n
+        n_bands = len(self._SAND_MODE_PAIRS)
+        # Log-spaced bin edges: audio energy (and perceptual resolution)
+        # concentrates at low frequencies, so equal-Hz bands would leave
+        # the higher mode pairs almost always silent.
+        edges = np.unique(np.geomspace(1, len(spectrum) - 1, n_bands + 1).astype(int))
+        # max, not mean: the higher (log-spaced) bands span hundreds of
+        # bins, so a real narrowband peak there would get averaged down to
+        # nothing against a mostly-silent range — max keeps it visible.
+        band_energy = np.array([
+            float(spectrum[edges[i]:max(edges[i + 1], edges[i] + 1)].max())
+            for i in range(len(edges) - 1)
+        ], dtype=np.float32)
+
+        if self._sand_weights is None or len(self._sand_weights) != len(band_energy):
+            self._sand_weights = band_energy.copy()
+        blend = 0.02 + self.settings.reactivity * 0.05
+        self._sand_weights += (band_energy - self._sand_weights) * blend
+        weights = self._sand_weights / (self._sand_weights.sum() + 1e-6)
 
         x, y = pos[:, 0], pos[:, 1]
         pix, piy = np.pi * x, np.pi * y
-        sin_mx, cos_mx = np.sin(m * pix), np.cos(m * pix)
-        sin_ny, cos_ny = np.sin(n * piy), np.cos(n * piy)
-        sin_nx, cos_nx = np.sin(n * pix), np.cos(n * pix)
-        sin_my, cos_my = np.sin(m * piy), np.cos(m * piy)
+        amp = np.zeros_like(x)
+        d_amp_dx = np.zeros_like(x)
+        d_amp_dy = np.zeros_like(x)
+        for (m, n), wgt in zip(self._SAND_MODE_PAIRS, weights):
+            if wgt < 0.01:
+                continue
+            sin_mx, cos_mx = np.sin(m * pix), np.cos(m * pix)
+            sin_ny, cos_ny = np.sin(n * piy), np.cos(n * piy)
+            sin_nx, cos_nx = np.sin(n * pix), np.cos(n * pix)
+            sin_my, cos_my = np.sin(m * piy), np.cos(m * piy)
+            amp += wgt * (sin_mx * sin_ny - sin_nx * sin_my)
+            d_amp_dx += wgt * (m * np.pi * cos_mx * sin_ny - n * np.pi * cos_nx * sin_my)
+            d_amp_dy += wgt * (n * np.pi * sin_mx * cos_ny - m * np.pi * sin_nx * cos_my)
 
-        amp = sin_mx * sin_ny - sin_nx * sin_my
-        d_amp_dx = m * np.pi * cos_mx * sin_ny - n * np.pi * cos_nx * sin_my
-        d_amp_dy = n * np.pi * sin_mx * cos_ny - m * np.pi * sin_nx * cos_my
-
-        step = 0.00065
+        step = 0.0011
         pos[:, 0] -= amp * d_amp_dx * step
         pos[:, 1] -= amp * d_amp_dy * step
 

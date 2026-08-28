@@ -103,9 +103,15 @@ los mismos tres:
   placa vibrante, `A(x,y) = sin(mπx)sin(nπy) − sin(nπx)sin(mπy)`, alejándose
   de las zonas ruidosas (antinodos) y asentándose en las líneas donde la
   placa queda quieta (nodos) — el mismo fenómeno del clásico experimento
-  de "arena sobre un parlante". Los modos de vibración (m, n) los manejan
-  los graves y los agudos de la música en vivo, así que el dibujo que
-  forma la arena se reorganiza constantemente con el tema que suene.
+  de "arena sobre un parlante". No se reduce la canción a dos números
+  (graves/agudos): el espectro completo se separa en 7 bandas (de graves a
+  agudos, espaciadas logarítmicamente), cada una atada a su propio par de
+  modos (m, n) — de gruesos/simples a finos/intrincados — y la placa que
+  "ve" la arena es la **suma de esos 7 modos, pesados por la energía real
+  de cada banda en cada instante**. Un tema con más contenido en agudos
+  literalmente agrega líneas nodales más finas al dibujo; uno solo con
+  graves da un patrón más simple y grueso — la forma sigue de verdad la
+  textura de frecuencias de lo que está sonando, no solo el volumen.
 
 (Inspirados en las categorías reales de herramientas del sitio de
 referencia — Kaleidoscope, Halftone, Ferrofluid/Ferrofluid Spikes,
