@@ -1,5 +1,9 @@
 #include "common/pbr.glsl"
 #include "common/noise.glsl"
+// Large areas follow a kick with a ~50 ms attack: a pulse, not a strobe.
+uniform float u_hit;
+#undef kick
+#define kick u_hit
 #define FLOOR_Y -1.32
 uniform float u_backdrop, u_iris;
 uniform vec4 u_hero;          // xyz centre, w radius

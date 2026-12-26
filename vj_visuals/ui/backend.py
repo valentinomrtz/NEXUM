@@ -136,8 +136,7 @@ class ImguiBackend:
         scr.use()
         scr.viewport = ctx.viewport = (0, 0, w, h)
         ctx.scissor = None
-        if clear is not None:
-            scr.clear(*clear)
+        scr.clear(*clear)
         vs, ix, cmds, vo, io_ = [], [], [], 0, 0
         for cl in data.cmd_lists:
             nv, ni = cl.vtx_buffer.size(), cl.idx_buffer.size()

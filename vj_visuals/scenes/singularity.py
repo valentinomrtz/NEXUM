@@ -34,7 +34,7 @@ class Singularity(Scene):
         self.plasma.tex.build_mipmaps()
         self.plasma.tex.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
         self.main = self.gfx.fullscreen("scenes/singularity.frag")
-        self.punch, self.jet, self.jet_len = Spring(0, 70, 9), Spring(0, 40, 11), 0.0
+        self.punch, self.jet = Spring(0, 70, 9), Spring(0, 40, 11)
         self.phase, self.dive, self.age = 0.0, 0.0, 9.0
 
     def update(self, a, flow):

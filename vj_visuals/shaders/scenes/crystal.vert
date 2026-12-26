@@ -2,7 +2,7 @@
 in vec3 in_pos, in_normal; in vec2 in_uv;
 uniform sampler2D u_pieces, u_solids;
 uniform mat4 u_model;
-uniform float u_burst, u_shards;
+uniform float u_burst, u_shards, u_age;
 centroid out vec3 v_rest, v_world;
 invariant gl_Position;
 flat out mat3 v_rot;         // rest space -> world
@@ -26,9 +26,9 @@ void main() {
     float open = 0.;
     if (inf.z < .5) {
         open = u_burst * smoothstep(0., .25 + .3 * rnd.w, u_burst);
-        R = axisRot(rnd.xyz, open * (1.5 + 4. * inf.w) + open * flow * .4);
+        R = axisRot(rnd.xyz, open * (1.5 + 4. * inf.w + .8 * min(u_age, 8.)));
         vec3 out_ = normalize(cen.xyz + .35 * rnd.xyz);
-        c = cen.xyz + out_ * open * (.75 + 1.9 * rnd.w) + rnd.yzx * open * .35;
+        c = cen.xyz + out_ * open * (1.1 + 2.9 * rnd.w * rnd.w) + rnd.yzx * open * .4;
         c += axis * (.02 + .20 * spec(band)) * (sid == 0 ? .5 : 1.) - axis * .06;      // each point thrusts out on its own band
     } else {
         float a = h * TAU + flow * (.10 + .16 * rnd.w), rad = 2.9 + 2.4 * inf.w + 1.2 * u_burst + .10 * kick;

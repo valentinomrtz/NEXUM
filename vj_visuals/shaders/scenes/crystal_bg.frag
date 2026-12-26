@@ -9,6 +9,7 @@ void main() {
     float r = length(p); vec2 q = p / max(r, 1e-3);
     float sh = noise(vec3(q * 3.2, flow * .10)) + .6 * noise(vec3(q * 7.5 + 4., flow * .16));
     c *= 1. + sat(sh * 1.4) * smoothstep(.05, .5, r) * (.9 + .8 * kick);
+    c *= mix(1.05, .22, smoothstep(.10, .80, r));
     c *= .82 + .36 * fbm(rd * 2.4 + vec3(0., flow * .04, 0.), 3);
     o = vec4(c, 1.);
 }

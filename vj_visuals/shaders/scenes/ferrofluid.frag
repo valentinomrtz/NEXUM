@@ -1,6 +1,6 @@
 #include "scenes/ferrofluid_common.glsl"
 #include "scenes/ferrofluid_surface.glsl"
-in vec3 v_dir, v_pos; flat in vec4 v_shape; out vec4 o;
+centroid in vec3 v_dir, v_pos; flat in vec4 v_shape; out vec4 o;
 uniform float u_mirror;
 float panel(vec3 r, vec3 c, vec3 up, vec2 size, float soft) {
     c = normalize(c); vec3 x = normalize(cross(up, c)), y = cross(c, x);
@@ -17,7 +17,7 @@ void main() {
     float st = length(v_shape.xyz);
     if (st > 1e-4) { vec3 a = v_shape.xyz / st; float l = dot(N, a); N = normalize((N - a * l) * sqrt(1. + st) + a * l / (1. + st)); }
     vec3 V = normalize(cam - v_pos);
-    if (dot(N, V) < 0.) N = normalize(N - V * dot(N, V) * 1.02);
+    N = normalize(N + V * max(.10 - dot(N, V), 0.));     // the exact normal can turn away before the mesh edge does
     float nv = max(dot(N, V), 0.);
     vec3 R = reflect(-V, N);
 
@@ -35,11 +35,11 @@ void main() {
     float top = panel(R, vec3(-.25, 1., .35), vec3(0, 0, 1), vec2(.55, .32), .012);
     float key = panel(R, vec3(-1., .55, .75), vec3(0, 1, 0), vec2(.13, .62), .012);
     float edge = panel(R, vec3(1., .25, .25), vec3(0, 1, 0), vec2(.09, .9), .012);
-    vec3 lamp = g_pal[4].rgb * (top * 13. + key * 11.) + mix(g_pal[3].rgb, g_pal[4].rgb, .35) * edge * 12.;
-    float F = .055 + .945 * pow(1. - nv, 5.);
+    vec3 lamp = g_pal[4].rgb * (top * 20. + key * 18.) + mix(g_pal[3].rgb, g_pal[4].rgb, .35) * edge * 17.;
+    float F = .055 + .945 * pow(1. - max(nv, .12), 5.);   // capped: grazing sparkle breaks up MSAA edges
     vec3 film = thinFilm(nv, 330. + 260. * hc + 120. * noise(v_pos * 1.4 + flow * .1));
     film = mix(vec3(1.), film * 1.7, u_iris * .75 * (1. - .5 * nv));
-    vec3 c = (refl * 1.25 * F + lamp * min(F, .22)) * hor * film;
+    vec3 c = (refl * F + lamp * min(F, .22)) * hor * film;
 
     // Coloured rims from behind, and a trace of light scattered in the film
     vec3 r1 = directLight(N, V, normalize(vec3(-.9, .35, -.75)), g_pal[2].rgb * 9., vec3(.02), 0., .28);

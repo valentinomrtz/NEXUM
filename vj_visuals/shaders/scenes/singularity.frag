@@ -32,7 +32,7 @@ vec4 disk(vec3 q, vec3 v, float foot, float layer) {
     float ri = x * 15., rf = fract(ri), rw = min(.5, exp2(lod) * 15. / 512.);
     float ring = smoothstep(0., .16 + rw, rf) * smoothstep(1., .84 - rw, rf);
     float band = spec((floor(ri) + .5) / 15. * .92 + .03);
-    float gas = sat(3.6 * (n.r - mix(.50, .37, energy))) * mix(1., smoothstep(.3, .62, n.a), .8);
+    float gas = sat(3.6 * (n.r - mix(.47, .37, energy))) * mix(1., smoothstep(.3, .62, n.a), .8);
     float dens = (gas * (.35 + .65 * ring) + .25 * sat(n.g * 1.6 - .5)) * edge;
 
     // Doppler + gravitational shift of matter on circular orbits
@@ -45,11 +45,11 @@ vec4 disk(vec3 q, vec3 v, float foot, float layer) {
     vec3 c = pal(sat(heat * mix(.5, .74, energy) + (g - 1.) * .55 + .5 * (n.r - .5)));
     float e = .10 + (1.1 + 1.7 * energy) * heat * heat + 3.6 * band * band * ring + 1.6 * wv * wv * (1. - x) * energy;
     e += 3. * kick * exp(-x * 12.);
-    float live = mix(.30, 1.3, energy);     // the disk cools down in breakdowns
+    float live = mix(.40, 1.3, energy);     // the disk cools down in breakdowns
     vec3 em = c * e * (dens * .35 + 1.9 * dens * dens) * boost * 1.4 * live;
     em += pal(sat(.3 + heat)) * pow(n.b, 4.) * edge * boost * (.35 + 3.5 * band * band) * live;
     float s = (x - u_age * .5) * 14.;      // shock ring after the drop
-    em += mix(g_pal[4].rgb, g_pal[3].rgb, .4) * exp(-s * s) * edge * 6. * exp(-u_age * 1.) * dens;
+    em += mix(g_pal[4].rgb, g_pal[3].rgb, .4) * exp(-s * s) * edge * 4. * exp(-u_age * 1.) * dens;
     return vec4(em, sat(dens * 1.5));
 }
 

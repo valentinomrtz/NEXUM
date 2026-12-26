@@ -5,7 +5,7 @@ uniform float u_kind, u_flip;
 void main() {
     if (u_kind > .5) {
         if (u_flip < 0. && v_pos.y < FLOOR) discard;
-        o = vec4(backColor() * u_back * (3.5 + 2.5 * smoothstep(5., 0., length(v_pos.xy))), 1.);
+        o = vec4(backColor() * u_back * (3.5 + 2.5 * (1. - smoothstep(0., 3., length(v_pos.xy)))), 1.);
         return;
     }
     vec3 V = normalize(g_cam_pos.xyz - v_pos), N = vec3(0, 1, 0);

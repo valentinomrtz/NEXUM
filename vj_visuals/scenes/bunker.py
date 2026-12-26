@@ -145,7 +145,7 @@ class Bunker(Scene):
         decay = math.exp(-a.dt * (13.0 - 7.0 * a.buildup))
         self.led *= decay
         self.nest_lv *= math.exp(-a.dt * 6.0)
-        amt = self.presence * (0.35 + 0.65 * smoothstep(0.2, 0.7, a.energy))
+        amt = self.presence * (0.6 + 0.4 * smoothstep(0.2, 0.7, a.energy))
         if step != self.step:
             self.step = step
             k = np.arange(RINGS)
@@ -153,7 +153,7 @@ class Bunker(Scene):
             if a.buildup > 0.15:
                 on = (k - step) % 7 == 0
             elif section == 0:
-                on = (k - step) % 14 == 0
+                on = (k - step) % 9 == 0
             elif section == 1:
                 on = ((k - step) % 16 == 0) | ((k + step) % 16 == 0)
             elif section == 2:
@@ -164,7 +164,7 @@ class Bunker(Scene):
             self.nest_lv = np.maximum(self.nest_lv, ((np.arange(NEST) * 3 + step) % NEST < 1) * amt)
         calm = 0.5 + 0.5 * np.sin(np.arange(RINGS) * 0.45 - a.time * 1.3)
         breathe = (1 - self.presence) * 0.30 * calm ** 10
-        lv = self.led * (0.25 + 1.5 * self.p.chase) + breathe + 0.004 + a.drop ** 3 * 0.45
+        lv = self.led * (0.4 + 2.4 * self.p.chase) + breathe + 0.004 + a.drop ** 3 * 0.45
         return lv, self.nest_lv * (0.4 + self.p.chase) + 0.35 * a.kick + 0.12 + 0.3 * a.buildup + a.drop ** 2
 
     def update(self, a, flow):
@@ -184,8 +184,9 @@ class Bunker(Scene):
         for i in range(NEST):
             s = 3.35 * 0.80 ** i * (1 + 0.05 * k * (1 - i / NEST) + 0.22 * d * (1 - i / NEST))
             t = turn + i * lag
-            m = translate(0, 0.35, NEST_Z) @ rotate((0, 0, 1), t * 0.5 + i * lag * 0.5) @ rotate((0, 1, 0), t) \
-                @ rotate((1, 0, 0), t * 0.62 + 0.4) @ scale(s)
+            # Roll freely but only sway in yaw and pitch, so the figure always faces the room.
+            m = translate(0, 0.35, NEST_Z) @ rotate((0, 1, 0), 0.8 * math.sin(t * 0.8)) \
+                @ rotate((1, 0, 0), 0.6 * math.sin(t * 0.57 + 1)) @ rotate((0, 0, 1), t * 0.7) @ scale(s)
             nest.append(self._pack(m, i, nest_lv[i]))
         self.nest.update_instances(np.stack(nest))
         self.nest_led.update_instances(np.stack(nest))
@@ -200,7 +201,7 @@ class Bunker(Scene):
             for i in range(RINGS)]))
         self.u = dict(
             u_ring=np.stack([np.cos(ang), np.sin(ang), size, lv], 1).astype("f4"),
-            u_gobo=((tick * 0.25) % 4096 - 0.4 * a.buildup, 0.5 * twist * 20),
+            u_gobo=((tick * 0.25) % 1024, (self.turn * 0.12 + tick / 96) % 1.0),
             u_back=(0.55 + 0.45 * a.bass + 0.7 * k * self.presence + 1.0 * a.buildup + 1.6 * a.drop) * (0.55 + 0.45 * a.energy),
             u_rays=self.p.rays, u_tint=self.p.tint, u_end=END_Z)
 

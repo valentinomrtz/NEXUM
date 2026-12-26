@@ -41,7 +41,8 @@ class Ferrofluid(Scene):
         g = self.gfx
         inst = dict(instances=np.zeros((1, 8)), inst_format="4f 4f", inst_attrs=("i_ball", "i_shape"))
         self.hero = g.mesh(geometry.icosphere(7), **inst)
-        self.small = g.mesh(geometry.icosphere(5), **inst)
+        self.hero_lo = g.mesh(geometry.icosphere(6), **inst)     # for the reflection
+        self.small = g.mesh(geometry.icosphere(4), **inst)
         self.liquid = g.program("scenes/ferrofluid.vert", "scenes/ferrofluid.frag")
         self.splat = g.program("scenes/ferrofluid_splat.vert", "scenes/ferrofluid_splat.frag")
         self.stage = g.fullscreen("scenes/ferrofluid_stage.frag")
@@ -57,7 +58,7 @@ class Ferrofluid(Scene):
         self.w = np.full(SPIKES, 0.25, "f4")
         self.bands = np.zeros(5)
         self.waves = []                              # [direction, age, strength]
-        self.last_kick = self.last_drop = 0.0
+        self.last_kick = self.last_drop = self.hit = 0.0
         self.burst = 99.0                            # seconds since the drop
         self.drop_dir = unit(rng.normal(size=(NECKS, 3)) * (1, 0.8, 1) + (0, 0.25, 0))
         self.drop_reach, self.drop_size = rng.uniform(0.7, 2.3, NECKS), rng.uniform(0.07, 0.23, NECKS)
@@ -94,6 +95,7 @@ class Ferrofluid(Scene):
         if a.drop > self.last_drop + 0.3:
             self.burst = 0.0
         self.last_kick, self.last_drop = a.kick, a.drop
+        self.hit = damp(self.hit, a.kick, 28 if a.kick > self.hit else 12, dt)
         self.burst += dt
         for w in self.waves:
             w[1] += dt
@@ -158,7 +160,7 @@ class Ferrofluid(Scene):
         self.recoil.step(float((self.drop_size ** 3 * (r > 1)).sum()) * 6, a.dt)
         bob = 0.05 * math.sin(flow * 0.5)
         self.center = np.array([0, bob, 0])
-        self.radius = 1.0 - 0.45 * min(0.4, self.recoil.x) + 0.03 * a.bass
+        self.radius = 1.0 - 0.45 * min(0.4, self.recoil.x) + 0.03 * self.hit
         size = self.drop_size * np.clip(arc * 6, 0, 1)
         balls = np.concatenate([self.center + d * r[:, None], size[:, None], d * (speed * 0.35)[:, None],
                                 np.full((NECKS, 1), 0.04)], 1)
@@ -196,17 +198,18 @@ class Ferrofluid(Scene):
     def _liquid(self, mirror):
         self.gfx.state(depth=True)
         self.liquid.set(u_mirror=float(mirror)).tex(u_field=self.field)
-        self.hero.draw(self.liquid)
+        (self.hero_lo if mirror else self.hero).draw(self.liquid)
         self.small.draw(self.liquid)
 
     def render(self, target):
         self._bake()
-        self.hero.update_instances([[*self.center, self.radius, 0, 0, 0, 1]])
+        for m in (self.hero, self.hero_lo):
+            m.update_instances([[*self.center, self.radius, 0, 0, 0, 1]])
         self.small.update_instances(self.balls if len(self.balls) else np.zeros((1, 8)))
         rip = np.zeros((4, 4), "f4")
         for i, (_, age, s) in enumerate(self.waves[-4:]):
             rip[i, :2] = 0.3 + age * 2.6, s * math.exp(-age * 1.2) * smoothstep(0, 0.12, age)
-        u = dict(u_backdrop=self.p.backdrop, u_iris=self.p.iris, u_hero=(*self.center, self.radius),
+        u = dict(u_hit=self.hit, u_backdrop=self.p.backdrop, u_iris=self.p.iris, u_hero=(*self.center, self.radius),
                  u_ripples=rip.T,  # square arrays are transposed by Shader.set
                  u_poles=np.concatenate([self.poles, self.pull[:, None]], 1), u_wobble=0.018)
         self.liquid.set(**u)

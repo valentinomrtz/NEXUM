@@ -73,7 +73,7 @@ void main() {
     A = b.xyz; B = mix(b.xyz, t.xyz, .86); glowR = b.w;
     vec3 tone = palCycle(v_state.y * .8 + .1);
     deepCol = tone * tone * (.10 + .5 * u_flash + .25 * kick) + g_pal[0].rgb;
-    glowCol = tone * (1.2 + 5. * u_glow) * (.35 + .65 * energy + .8 * kick * step(v_state.y, .4)) * u_glow * 1.3;
+    glowCol = tone * (1.2 + 5. * u_glow) * (.35 + .65 * energy + .8 * kick * step(v_state.y, .4)) * u_glow * 3.2;
 
     vec3 rd = normalize(v_rest - v_eye), p = v_rest;
     float px = length(v_world - g_cam_pos.xyz) * 2. * g_res.w / g_proj[1][1];
@@ -93,7 +93,8 @@ void main() {
     Nb = normalize(mix(N, normalize(N + nn), bev));
     // growth striations across the prism faces, as on real quartz
     float stri = noise(vec2(al * 7., float(v_id.y) * 9.)) + .5 * noise(vec2(al * 19., float(v_id.y) * 5.)) * smoothstep(.5, .1, px * 19. / b.w);
-    Nb = normalize(Nb + ax * stri * side * .10);
+    vec3 wob = vec3(noise(p * 2.3 + 1.), noise(p * 2.3 + 8.), noise(p * 2.3 + 15.));      // facets are never perfectly flat
+    Nb = normalize(Nb + ax * stri * side * .06 + wob * .05);
     if (dot(Nb, rd) > -.02) Nb = N;
 
     vec3 sigma = (1. - pow(max(tone / max(max(tone.r, max(tone.g, tone.b)), .01), .02), vec3(.4))) * u_tint * 3.4 / max(b.w * 2., .2);
@@ -102,10 +103,13 @@ void main() {
     if (w < 1.) { loadPlanes(u_solids, v_id.z, int(t.w + .5)); cw = glassColor(p, rd, Nb, sigma); }
     c = mix(cw, c, w);
 
-    float F = .045 + .955 * pow(1. - sat(-dot(Nb, rd)), 5.);
+    float F = .09 + .91 * pow(1. - max(-dot(Nb, rd), .10), 5.);
     vec3 R = v_rot * reflect(rd, Nb);
-    c = c * (1. - F) + sampleEnv(R, .03) * F * 1.4;
-    c += sampleEnv(R, .25) * bev * .10;
+    c = c * (1. - F) + sampleEnv(R, .03) * F * 1.8;
+    c += sampleEnv(R, .25) * bev * .16;
+    // the heart of the cluster glows through the roots of the crystals
+    float root = exp(-dot(p, p) * 1.5) * (1. - v_state.z) * (1. - w);
+    c += mix(tone, g_pal[4].rgb, .3) * root * u_glow * (.25 + 1.6 * bass * energy + 1.8 * kick);
 
     // light leaking through the fracture lines
     float lw = max(.008, .9 * px);
@@ -114,5 +118,8 @@ void main() {
     vec3 hot = mix(tone, g_pal[4].rgb, .35);
     c += hot * seam * u_crack * u_crack * (1.5 + 5. * buildup + 3. * kick) * (1. - .6 * w);
     c += hot * crackFace * w * (.03 + .30 * u_flash);
-    o = vec4(clamp(c, 0., 60.), 1.);
+    // slivers of hot colour along silhouettes would crawl even with MSAA: cap them
+    float lim = mix(1.6, 7., smoothstep(0., 3. * px, ed) * smoothstep(.0, .25, -dot(N, rd)));
+    float m = max(c.r, max(c.g, c.b));
+    o = vec4(max(c, 0.) * min(1., lim / max(m, 1e-3)), 1.);
 }

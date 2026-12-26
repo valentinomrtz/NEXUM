@@ -33,13 +33,13 @@ void main() {
         vec3 dx = dFdx(v_pos), dy = dFdy(v_pos);        // bump from the height's screen derivatives
         vec3 r1 = cross(dy, N), r2 = cross(N, dx); float det = dot(dx, r1);
         vec3 grad = sign(det) * (dFdx(c.y) * r1 + dFdy(c.y) * r2);
-        N = normalize(abs(det) * N - grad * .035);
+        N = normalize(abs(det) * N - grad * .035 * exp(-length(fwidth(v_pos)) * 25.));
         ao = mix(.35, 1., smoothstep(0., 1.6, v_pos.y - FLOOR)) * mix(1., .45, smoothstep(5., 12., max(abs(v_pos.x), abs(v_pos.y))));
     } else {
         float b = smoke(v_obj * vec3(3., .3, .3) + v_i.x);
         alb = mix(vec3(.16), g_pal[1].rgb * .25 + .08, .3); rough = .28 + .25 * b;
     }
-    vec3 c = envLight(N, V, alb, metal, rough, ao) * (u_metal < .5 ? .35 : 1.);
+    vec3 c = envLight(N, V, alb, metal, rough, ao) * (u_metal < .5 ? .25 : .6);
     vec3 R = reflect(-V, N);
     // The LED squares as area lights: nearest point on each of four edges, for the closest rings.
     float kc = clamp(round((1. - v_pos.z) / 2.), 0., 27.);
@@ -61,7 +61,7 @@ void main() {
     vec3 L = u_light - v_pos; float ld = length(L); L /= ld;
     float sh = shadowPCF(v_pos + L * .15, vec3(0.), 1.6);
     c += directLight(N, V, L, backColor() * u_back * 5. * sh, alb, metal, rough);
-    if (u_metal > .5) c += directLight(N, V, normalize(vec3(-.5, .8, .6)), g_pal[4].rgb * 1.6 + g_pal[3].rgb, alb, metal, .4);
+    if (u_metal > .5) c += directLight(N, V, normalize(vec3(-.5, .8, .6)), g_pal[4].rgb * .7 + g_pal[3].rgb * 1.2, alb, metal, .4);
     c += backColor() * u_back * .10 * alb * ao;
     float f = exp(-max(length(v_pos - cam) - 6., 0.) * .035);
     o = vec4(c * f, 1.);

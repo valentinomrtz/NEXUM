@@ -18,7 +18,7 @@ void main() {
         vec3 N = normalize(vec3(-g.x, 1., -g.y));
         vec3 R = reflect(rd, N); R.y = abs(R.y);
         float F = .42 + .58 * pow(1. - max(dot(-rd, N), 0.), 4.);
-        vec3 refl = cove(R);
+        vec3 refl = cove(R), base = refl * .22;
         vec2 uv = v_uv + vec2(dot(g, vec2(g_view[0][0], g_view[2][0])), g.y) * vec2(1.6, 2.6);
         // glossy: the reflection softens with distance from the camera's mirror point
         vec4 m = vec4(0.); float a0 = dither(gl_FragCoord.xy) * TAU;
@@ -26,8 +26,7 @@ void main() {
         m /= 6.;
         refl = mix(refl, m.rgb, m.a);
         float shade = 1. - .62 * exp(-r * r * .75);
-        vec3 base = mix(g_pal[1].rgb, g_pal[2].rgb, .3) * .10 * shade * (.4 + 1.2 * u_backdrop);
-        vec3 fl = base + refl * F * mix(shade, 1., .4);
+        vec3 fl = base * shade + refl * F * mix(shade, 1., .4);
         c = mix(fl, c, far);
     }
     o = vec4(c, 1.);

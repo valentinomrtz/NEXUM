@@ -63,8 +63,7 @@ class Crystal(Scene):
     )
     palettes = ("Neon Tokyo", "Ice", "Aurora", "Ultraviolet", "Toxic Rose")
     env = "studio"
-    look = dict(bloom=0.15, exposure=1.0, aberration=0.02)
-    dof = dict(aperture=0.45)
+    look = dict(bloom=0.15, exposure=1.0)
 
     N_SHARDS = 46
 
@@ -72,9 +71,10 @@ class Crystal(Scene):
         rng = np.random.default_rng(11)
         solids = []                                        # (planes, base, tip, radius, pieces)
         solids.append((quartz(rng, np.array([0, -.5, 0]), (0.10, 1, 0.05), 3.1, .46), (0, -.5, 0), (.31, 2.6, .15), .46, 13))
-        for ring, (n, tilt, lo, hi, rad) in enumerate(((6, 0.62, 1.7, 2.6, .30), (8, 1.25, 1.2, 2.2, .24), (6, 2.1, 1.0, 1.8, .25), (7, 1.0, .9, 1.6, .13))):
+        for ring, (n, tilt, lo, hi, rad) in enumerate((
+                (6, 0.60, 1.7, 2.7, .29), (9, 1.18, 1.1, 2.2, .22), (6, 2.0, 0.9, 1.7, .22), (12, 0.95, .8, 1.7, .11))):
             for k in range(n):
-                a, t = (k + 0.5 * ring + rng.uniform(-.16, .16)) * math.tau / n, tilt + rng.uniform(-.16, .16)
+                a, t = (k + 0.5 * ring + rng.uniform(-.16, .16)) * math.tau / n, tilt + rng.uniform(-.26, .26)
                 axis = np.array([math.sin(a) * math.sin(t), math.cos(t), math.cos(a) * math.sin(t)])
                 ln, r = rng.uniform(lo, hi), rad * rng.uniform(.7, 1.3)
                 base = axis * .12
@@ -135,19 +135,18 @@ class Crystal(Scene):
         self.age += a.dt
         # shatter fast, hang, then heal
         burst = (1 - math.exp(-self.age * 6)) * (1 - smoothstep(1.1, 4.6, self.age))
-        self.crack = damp(self.crack, max(a.buildup, 0.55 * a.kick * a.energy, burst), 9, a.dt)
+        self.crack = damp(self.crack, max(a.buildup, 0.8 * a.kick * a.energy, burst), 9, a.dt)
         self.yaw += a.dt * p.spin * (0.10 + 0.22 * a.energy + 0.9 * a.buildup ** 2 + 0.25 * a.kick)
         tilt = 0.16 * math.sin(flow * 0.17)
         shake = 0.02 * a.buildup ** 2 * math.sin(a.time * 47)
         self.model = (mathx.rotate((0, 1, 0), self.yaw) @ mathx.rotate((1, 0, 0.3), tilt + shake)
                       @ mathx.scale(1 + 0.05 * k + 0.05 * a.bass))
-        dist = 6.5 + 0.7 * math.sin(flow * 0.13) - 1.0 * smoothstep(0, 1, a.buildup) - 0.25 * k + 1.1 * burst
-        self.cam.orbit(0.35 * math.sin(flow * 0.09), 0.20 + 0.22 * math.sin(flow * 0.11 + 1), dist, (0.0, 0.32, 0))
+        dist = 6.3 + 0.7 * math.sin(flow * 0.13) - 1.0 * smoothstep(0, 1, a.buildup) - 0.25 * k + 1.1 * burst
+        self.cam.orbit(0.35 * math.sin(flow * 0.09), 0.20 + 0.22 * math.sin(flow * 0.11 + 1), dist, (0.0, 0.55, 0))
         self.cam.up = (0.10 * math.sin(flow * 0.07), 1, 0)
         self.cam.fov = 40
-        self.focus = dist - 1.0
         self.u = dict(u_model=self.model, u_burst=burst * p.fracture, u_crack=self.crack * min(1, 1.6 * p.fracture),
-                      u_glow=p.glow, u_fire=p.fire, u_shards=p.shards, u_tint=p.tint,
+                      u_glow=p.glow, u_fire=p.fire, u_shards=p.shards, u_tint=p.tint, u_age=self.age,
                       u_flash=math.exp(-self.age * 2.2))
 
     def render(self, target):
@@ -163,5 +162,5 @@ class Crystal(Scene):
         self.mesh.draw(self.glass)
         self.ctx.depth_func = "<"
         self.gfx.state(depth=True, blend="add", depth_write=False)
-        self.dust.set(**self.u)
-        self.gfx.points(self.dust, 260)
+        self.dust.set(u_glints=self.n_cluster, **self.u).tex(u_solids=self.solids)
+        self.gfx.points(self.dust, self.n_cluster + 260)

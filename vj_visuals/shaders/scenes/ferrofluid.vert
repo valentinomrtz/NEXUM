@@ -4,7 +4,7 @@ in vec3 in_pos;
 in vec4 i_ball;      // centre, radius
 in vec4 i_shape;     // stretch axis * amount, spikiness
 uniform float u_mirror;
-out vec3 v_dir, v_pos; flat out vec4 v_shape;
+centroid out vec3 v_dir, v_pos; flat out vec4 v_shape;
 void main() {
     vec3 d = normalize(in_pos);
     // pull vertices uphill so needle tips are always well sampled
