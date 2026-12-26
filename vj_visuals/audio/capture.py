@@ -43,7 +43,7 @@ SAMPLERATE = 48000
 SILENCE = 1e-4            # RMS (-80 dBFS) below which a device counts as silent
 SILENT_FOR = 2.5          # s of silence before Auto looks elsewhere
 PROBE_TIME = 0.5          # s each device is listened to while searching
-PROBE_TIMEOUT = 2.0       # s a device may take to open before it is skipped
+PROBE_TIMEOUT = 3.0       # s a device may take to deliver before it is skipped
 REOPEN_EVERY = 1.5        # s between attempts on a device that failed
 _AUTO_WAIT = (0.5, 3.0)   # s between searches: first, and after backing off
 
@@ -73,25 +73,44 @@ _sc_lock = threading.Lock()
 _sc_module = None
 
 
-def _sc():
-    """Import soundcard late, and never on the main thread.
+def _load():
+    argv = sys.argv
+    if len(argv) < 2:                # soundcard reads sys.argv[1] for "-c"/"-m"
+        sys.argv = [*(argv or ["vj"]), "vj"]
+    try:
+        import soundcard
+    finally:
+        sys.argv = argv
+    # After the import: soundcard installs an "always" filter for it.
+    warnings.filterwarnings("ignore", message="data discontinuity")
+    return soundcard
 
-    Importing connects to PulseAudio on Linux and initialises COM as
-    multi-threaded on Windows, which would clash with a GUI's own COM setup.
+
+def _sc():
+    """Import soundcard late, in a thread of its own.
+
+    Importing connects to PulseAudio on Linux. On Windows it initialises COM and
+    *fails* if the thread already had it (it takes S_FALSE for an error), which
+    is the case in every thread here; on the main thread it would clash with
+    the GUI's COM setup.
     """
     global _sc_module
     with _sc_lock:
         if _sc_module is None:
-            argv = sys.argv
-            if len(argv) < 2:        # soundcard reads sys.argv[1] for "-c"/"-m"
-                sys.argv = [*(argv or ["vj"]), "vj"]
-            try:
-                import soundcard
-            finally:
-                sys.argv = argv
-            # After the import: soundcard installs an "always" filter for it.
-            warnings.filterwarnings("ignore", message="data discontinuity")
-            _sc_module = soundcard
+            result = []
+
+            def work():
+                try:
+                    result.append(_load())
+                except BaseException as exc:
+                    result.append(exc)
+
+            t = threading.Thread(target=work, daemon=True, name="audio:import")
+            t.start()
+            t.join()
+            if isinstance(result[0], BaseException):
+                raise RuntimeError(f"cannot load the audio library: {result[0]!r}")
+            _sc_module = result[0]
         return _sc_module
 
 
@@ -206,7 +225,6 @@ class _Tap(threading.Thread):
         rec = self.mic.recorder(self.samplerate, channels=channels, blocksize=block)
         rec.__enter__()
         try:
-            self.opened = time.monotonic()
             while not self.quit.is_set():
                 # numframes=None: whatever is there, waiting for it if needed.
                 # While a WASAPI device is silent this returns zeros every ~40 ms.
@@ -214,6 +232,8 @@ class _Tap(threading.Thread):
                 if not len(data):
                     time.sleep(0.002)
                     continue
+                if not self.opened:           # counts from the first real data
+                    self.opened = time.monotonic()
                 x = np.nan_to_num(mono(data)).astype(np.float32)
                 energy = float(x @ x)
                 self.rms = (energy / len(x)) ** 0.5
@@ -233,6 +253,59 @@ class _Tap(threading.Thread):
                 pass
 
 
+class Meters:
+    """Live level of every output, to show the user which one has the music.
+
+    Lists the devices in the background; `items` is [(Source, rms or None)],
+    with None for inputs (opening a microphone is left to an explicit choice)
+    and for outputs that cannot be opened.
+    """
+
+    def __init__(self, samplerate=SAMPLERATE):
+        self.samplerate, self.ready = samplerate, False
+        self.error = ""
+        self._sources, self._taps = [], {}
+        self._quit = threading.Event()
+        threading.Thread(target=self._run, daemon=True, name="audio:meters").start()
+
+    @property
+    def items(self):
+        return [(s, self._level(s)) for s in self._sources]
+
+    def _level(self, source):
+        tap = self._taps.get(source.id)
+        return None if tap is None or tap.error else tap.rms
+
+    def problem(self, source):
+        tap = self._taps.get(source.id)
+        return tap.error if tap else None
+
+    def close(self):
+        self._quit.set()
+
+    def _run(self):
+        with _Com():
+            try:
+                while not self._quit.is_set():
+                    try:
+                        found, self.error = _devices(), ""
+                    except Exception as exc:
+                        found, self.error = {}, _explain(exc)
+                        log.warning("cannot list audio devices: %s", exc)
+                    for key in [k for k in self._taps if k not in found]:
+                        self._taps.pop(key).stop()
+                    for key, (src, mic) in found.items():
+                        if src.kind == "output" and key not in self._taps:
+                            self._taps[key] = _Tap(src, mic, self.samplerate, 1024)
+                    self._sources = sorted((s for s, _ in found.values()),
+                                           key=lambda s: (s.kind != "output", not s.is_default, s.name))
+                    self.ready = True
+                    self._quit.wait(3.0)
+            finally:
+                for tap in self._taps.values():
+                    tap.stop()
+
+
 class AudioInput:
     """`open()`, then `read()` every frame. Everything else looks after itself."""
 
@@ -243,7 +316,7 @@ class AudioInput:
         self._wanted = None                  # source id, None = Auto
         self._chunks, self._lock = deque(), threading.Lock()
         self._size, self._limit = 0, samplerate   # keep at most 1 s unread
-        self._tap = None
+        self._tap, self._checked = None, 0.0
         self._stuck = []                     # stopped taps that have not ended
         self._quit = threading.Event()
         self._thread = None
@@ -338,6 +411,19 @@ class AudioInput:
             return None
         return _Tap(source, mic, self.samplerate, self.blocksize)
 
+    def _alive(self, tap):
+        """Is this tap still reading the device it was opened on?"""
+        if tap is None or tap.error:
+            return False
+        # WASAPI reports an unplugged device as an error. PulseAudio silently
+        # moves the stream to some other device, so there we have to look.
+        now = time.monotonic()
+        if sys.platform == "linux" and now - self._checked > 2.0:
+            self._checked = now
+            if tap.source.id not in _devices():
+                tap.error = "disconnected"
+        return not tap.error
+
     def _supervise(self, quit_):
         with _Com():
             step = self._auto() if self._wanted is None else self._manual()
@@ -346,8 +432,10 @@ class AudioInput:
                     delay = next(step)
                 except Exception as exc:
                     # e.g. no audio service yet: keep trying for ever
-                    self.status = f"Audio error: {_explain(exc)}"
-                    log.info("audio supervisor: %s", exc)
+                    status = f"Audio error: {_explain(exc)}"
+                    if status != self.status:
+                        log.warning("audio: %s", exc)
+                    self.status = status
                     self._use(None)
                     delay = REOPEN_EVERY
                     step = self._auto() if self._wanted is None else self._manual()
@@ -365,7 +453,7 @@ class AudioInput:
             name = entry[0].name
             tap = self._open_tap(*entry)
             self._use(tap)
-            while tap and not tap.error:
+            while self._alive(tap):
                 if tap.opened:
                     quiet = " - silent" if tap.silent_for > SILENT_FOR else ""
                     self.status = f"Listening: {tap.source}{quiet}"
@@ -378,7 +466,7 @@ class AudioInput:
         wait = _AUTO_WAIT[0]
         while True:
             tap = self._tap
-            if tap and not tap.error and tap.last_signal and tap.silent_for < SILENT_FOR:
+            if self._alive(tap) and tap.last_signal and tap.silent_for < SILENT_FOR:
                 self.status = f"Listening: {tap.source}"
                 wait = _AUTO_WAIT[0]
                 yield 0.1
@@ -388,6 +476,7 @@ class AudioInput:
             devices = _devices()
             if tap and (tap.error or tap.source.id not in devices):
                 self._use(None)
+                self.status = "Searching for audio..."
                 tap = None
             entries = [e for e in devices.values() if e[0].kind == "output"]
             if not entries:                   # macOS: only inputs exist
@@ -408,9 +497,9 @@ class AudioInput:
                     log.info("audio found on %s", self._tap.source)
                     continue
                 if tap is None:               # wait on the most likely device
-                    idle = [p for p in probes if p.opened and not p.error]
+                    idle = [p for p in probes if not p.error]
                     if idle:
-                        self._use(max(idle, key=lambda p: p.source.is_default))
+                        self._use(max(idle, key=lambda p: (bool(p.opened), p.source.is_default)))
                 self.status = self._nothing(entries, probes)
             finally:
                 for p in probes:
@@ -429,3 +518,4 @@ class AudioInput:
             return "No audio device found, waiting for one..."
         locked = [f"{p.source.name} is {p.error}" for p in probes if p.error and "locked" in p.error]
         return "Searching for audio..." + (f" ({locked[0]})" if locked else "")
+

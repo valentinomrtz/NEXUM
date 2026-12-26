@@ -25,6 +25,11 @@ _DET = [(35, 115, 0), (180, 420, 0), (1000, 2200, 1), (2200, 4500, 1), (4500, 80
 LOW, BODY, MID, PRES, AIR, HAT = range(6)
 # Smooth envelopes: bass, lowmid, mid, high
 _ENV = [(30, 140), (140, 500), (500, 3000), (3000, 16000)]
+# Bands this far under the loudest one count as absent (amplitude ratios).
+_DET_FLOOR = np.array([0.10, 0.05, 0.015, 0.012, 0.010, 0.008])
+_ENV_FLOOR = np.array([0.15, 0.10, 0.05, 0.03])
+# From a sound's first sample to its peak in the detection functions.
+ONSET_DELAY = 0.034
 
 
 def _asym_window(n, tail):
@@ -83,9 +88,11 @@ class _Hit:
             if score < 0.5 * thr:
                 self.armed = True
             if self.armed and score > thr and self.since > self.refractory:
-                self.armed, self.since, hit = False, 0, True
-                self.value = max(self.value, min(1.0, 0.8 + 0.2 * score / self.peak))
+                self.armed, self.since, self.value, hit = False, 0, 1.0, True
         return hit
+
+    def relative(self, scores):
+        return np.minimum(1, scores / max(self.peak, 2 * self.floor))
 
 
 class Tempo:
@@ -99,7 +106,7 @@ class Tempo:
         self.flux, self.hits = _Ring(n), _Ring(n)      # everything / kick+snare only
         self.n = n
         age = np.arange(n)[::-1] / rate
-        self.age = age
+        self.age = age                                 # s, of every hop kept
         self.w = np.exp(-age / 5.0)
         self.w_phase = np.exp(-age / 2.5)
         self.nfft = _pow2(n * 2.8)
@@ -124,6 +131,7 @@ class Tempo:
         self._forget()
 
     def _forget(self):
+        self.age_locked = 0.0
         self.count, self.off_side = 0, 0
         self.rival, self.votes = 0.0, 0
 
@@ -135,7 +143,7 @@ class Tempo:
         """Autocorrelation summed at multiples of each candidate beat length."""
         x = np.convolve(self.flux.last(self.n), self.smooth, "same")
         filled = self.w * (np.cumsum(x) > 0)
-        total = filled.sum()
+        total, self.heard = filled.sum(), np.count_nonzero(filled) / self.rate
         if total < 1 or x.max() < 0.05:
             return None
         x = (x - (x * filled).sum() / total) * filled
@@ -161,11 +169,12 @@ class Tempo:
         if not self.locked:
             self.confidence = float(top)
             self._vote(best)
-            if top > 0.22 and self.votes >= 3:
+            if self.votes >= 3 and (top > 0.5 or top > 0.22 and self.heard > 2.5):
                 self.bpm, self.locked = best, True
                 self._forget()
             return
 
+        self.age_locked += seconds
         near = np.abs(np.log(self.cand / self.bpm)) < 0.03
         j = int(np.argmax(np.where(near, comb, -9)))
         here = float(comb[j])
@@ -188,7 +197,7 @@ class Tempo:
             return
         related = min(abs(ratio - r) for r in (1.0, 0.585, 0.415)) < 0.03
         self._vote(best)
-        if self.votes * seconds >= (5.0 if related else 1.5):
+        if self.votes * seconds >= (4.0 if related and self.age_locked > 8 else 1.0):
             self.bpm = best
             self._forget()
 
@@ -230,6 +239,7 @@ class Bars:
 
     def __init__(self):
         self.score = np.zeros(4)
+        self.before = 0.0
         self.usual = 0.1                # typical change between beat pairs
         self.recent = [np.zeros(TONAL)] * 3
         self.idle = 0
@@ -243,7 +253,8 @@ class Bars:
         a, b, c = self.recent
         self.recent = [b, c, bands]
         change = float(np.abs(c + bands - a - b).sum() / ((a + b + c + bands).sum() + 0.2))
-        self.score[slot - 1] += min(3.0, 0.8 * change / self.usual)
+        self.score[slot - 1] += min(2.0, max(0.0, change - self.before) / self.usual)
+        self.before = change
         self.usual += (max(0.02, change) - self.usual) * 0.06
         if kick > 0.3:                                 # kick back after a gap
             evidence += 2.5 if self.idle >= 7 else 0.0
@@ -254,7 +265,7 @@ class Bars:
         self.score[slot] += evidence
         best = int(np.argmax(self.score))
         lead = self.score[best] - self.score[0]
-        if slot != 3 or best == 0 or lead < 2.5 + 0.12 * np.abs(self.score).sum() / 4:
+        if slot != 3 or best == 0 or lead < 1.8 + 0.12 * (self.score[best] - self.score.mean()):
             return 0
         self.score = np.roll(self.score, -best)
         return (4 - best) % 4
@@ -416,8 +427,8 @@ class Analyzer:
         spectrum = self._spectrum(step, silent)
         self.beat_bands += self.sp * step
         self.beat_time += step
-        beat = self._advance(step)
-        self._structure(step, silent, hits[0])
+        beat = self._advance(step, hits)
+        self._structure(step, silent)
 
         bpm = self.locked_bpm or self.tempo.bpm
         p = self.phi % 1.0
@@ -496,7 +507,7 @@ class Analyzer:
         fired = tuple(h.scan(score, self.sensitivity)
                       for h, score in ((self.kick, kick), (self.snare, snare), (self.hat, hat)))
         flux = kick + 0.7 * snare + 0.25 * hat + 0.15 * up[:, BODY]
-        self.tempo.push(flux, kick + 0.55 * snare)
+        self.tempo.push(flux, self.kick.relative(kick) + 0.6 * self.snare.relative(snare))
 
         attack, release = 1 - math.exp(-d / 0.012), 1 - math.exp(-d / 0.16)
         for row in e:
@@ -545,12 +556,15 @@ class Analyzer:
         err = abs(_wrap(theta - mine))
         if err > 0.12 and self.phase_locked:
             # Not where we think the beat is. Off-beat basses and rolls do
-            # that too, so it has to be clearly better, for a while.
-            if self.wall < self.trust_until or better < 1.25:
+            # that too, so it has to be clearly better, for a while, and
+            # there has to be a kick to prove it.
+            sure = t.age_locked > 8
+            kicks = self.kick.since * HOP_S < 2.5
+            if not kicks or self.wall < self.trust_until or better < (1.25 if sure else 1.1):
                 self.disagree = 0.0
                 return
             self.disagree += dt
-            if self.disagree < 1.6:
+            if self.disagree < (1.6 if sure else 0.5):
                 return
         else:
             self.disagree = 0.0
@@ -559,7 +573,7 @@ class Analyzer:
             self.phi += _wrap(theta - mine) % 1.0      # first lock: jump forward
             self.phase_locked = True
 
-    def _advance(self, dt):
+    def _advance(self, dt, hits):
         """Move the clock on, up to 15 % faster or slower to reach the target."""
         f = (self.locked_bpm or self.tempo.bpm) / 60.0
         step = dt * f
@@ -572,15 +586,15 @@ class Analyzer:
                 self.target = None                     # stale: coast
         before = math.floor(self.phi)
         self.phi += step
-        self._close_beat()
+        self._close_beat(hits)
         return math.floor(self.phi) > before
 
-    def _close_beat(self):
+    def _close_beat(self, hits):
         """Just before the next beat, hand this one's evidence to `bars`."""
-        p = self.phi % 1.0
-        if p < 0.2 or p > 0.85:
-            self.beat_hits[0] = max(self.beat_hits[0], self.kick.value if self.kick.since < 12 else 0)
-            self.beat_hits[1] = max(self.beat_hits[1], self.snare.value if self.snare.since < 12 else 0)
+        heard = self.phi - 0.03 * self.tempo.bpm / 60  # detection takes ~30 ms
+        for i, h in enumerate((self.kick, self.snare)):
+            if hits[i] and abs(_wrap(heard)) < 0.15:
+                self.beat_hits[i] = 1.0
         n = math.floor(self.phi + 0.15)
         if n == self.beat_closed:
             return
@@ -592,7 +606,7 @@ class Analyzer:
         self.beat_bands, self.beat_time = np.zeros(N_BANDS), 1e-6
 
     # ================================================================ structure
-    def _structure(self, dt, silent, kicked):
+    def _structure(self, dt, silent):
         def ease(v, aim, tau):
             return v + (aim - v) * (1 - math.exp(-dt / tau))
 
@@ -616,7 +630,7 @@ class Analyzer:
 
         # Drop: after a real absence, the low end is back at once, on a kick.
         needed = 1.5 if self.build > 0.45 else 3.5
-        if (kicked and self.bassless > needed and self.bass_heard > 4 and self.since_drop > 8
+        if (self.kick.since * HOP_S < 0.15 and self.bassless > needed and self.bass_heard > 4 and self.since_drop > 8
                 and self.low_fast > 0.45 * self.low_ref):
             self.since_drop, self.drop = 0.0, 1.0
             self.bassless = self.build = 0.0
@@ -648,7 +662,6 @@ class Analyzer:
             self.sp_edges.append((at.astype(np.int64), at % 1.0, 1 / (at[1] - at[0])))
         x = np.log2(mid / 300.0) * 2
         self.sp_mix = np.clip(x + 0.5, 0, 1).astype(np.float32)   # deep below 300 Hz
-        self.sp_deep = int(np.searchsorted(mid, 600.0))
         self.sp_tilt = 4.0 * np.log2(mid / 1000.0)     # dB per octave of music's slope
         self.sp = np.zeros(N_BANDS)
         self.sp_ref = None
@@ -702,10 +715,3 @@ class Analyzer:
         if self.since_push > 0.25:
             w = w * 0
         return np.clip(w * (0.9 * self.presence * self.gain / self.wave_gain), -1, 1).astype(np.float32)
-
-
-# Bands this far under the loudest one count as absent (amplitude ratios).
-_DET_FLOOR = np.array([0.10, 0.05, 0.015, 0.012, 0.010, 0.008])
-_ENV_FLOOR = np.array([0.15, 0.10, 0.05, 0.03])
-# From a sound's first sample to its peak in the detection functions.
-ONSET_DELAY = 0.034

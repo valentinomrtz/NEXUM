@@ -2,6 +2,7 @@ VJ Visuals - version previa
 
 Pon musica en este PC (Spotify, rekordbox...) y abre VJVisuals.exe.
 
+Tab             mostrar / ocultar el panel (fuente de audio, graves, medios, agudos...)
 1-9 / flechas   cambiar de visual
 P               siguiente paleta de colores
 A               cambio automatico si / no
@@ -9,6 +10,6 @@ F               pantalla completa
 M               mover al siguiente monitor (proyector)
 J               modo proyector (mas color y contraste)
 Espacio         marcar el tempo a mano
-+ / -           intensidad de la reaccion
++ / -           sensibilidad general
 B               fundido a negro
 Esc             salir

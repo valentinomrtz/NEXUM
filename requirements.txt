@@ -4,5 +4,5 @@ glfw>=2.7
 imgui-bundle>=1.6
 PyOpenGL>=3.1.7
 numpy>=2.0
-soundcard>=0.4.4
+soundcard>=0.4.6
 python-rtmidi>=1.5.8

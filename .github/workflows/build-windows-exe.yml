@@ -31,6 +31,16 @@ jobs:
           $p = Start-Process dist\VJVisuals\VJVisuals.exe -ArgumentList "--self-check" -PassThru -Wait
           if (Test-Path self-check.txt) { Get-Content self-check.txt }
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+      - name: Virtual sound card
+        uses: LABSN/sound-ci-helpers@v1
+      - name: The packaged program hears what the PC plays
+        shell: pwsh
+        run: |
+          python -c "import ctypes; ctypes.windll.ole32.CoInitializeEx(None, 0); import soundcard" 2>&1 | Select-Object -Last 1
+          $p = Start-Process dist\VJVisuals\VJVisuals.exe -ArgumentList "--audio-test" -PassThru -Wait
+          Get-Content audio-test.txt -Encoding utf8
+          Get-Content "$env:LOCALAPPDATA\VJVisuals\vj.log" -Encoding utf8
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
       - name: Package
         shell: pwsh
         run: |
