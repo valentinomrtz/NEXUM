@@ -1,4 +1,3 @@
-"""VJ Visuals Generator — desktop, audio-reactive visuals driven by whatever
-is playing on the machine's sound card."""
+"""VJ Visuals Generator: a GPU, audio-reactive live visuals engine."""
 
-__all__ = ["audio_capture", "analyzer", "visuals", "app"]
+__version__ = "2.0.0"
