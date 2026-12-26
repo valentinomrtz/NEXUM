@@ -26,7 +26,7 @@ class Horizon(Scene):
     def setup(self):
         self.sky = self.gfx.fullscreen("scenes/horizon_sky.frag")
         self.ground = self.gfx.program("scenes/horizon.vert", "scenes/horizon.frag")
-        self.mesh = self.gfx.mesh(geometry.plane(1.0, 380, 380))
+        self.mesh = self.gfx.mesh(geometry.plane(1.0, 300, 300))
         self.bump = Spring(0, 90, 11)
 
     def update(self, a, flow):

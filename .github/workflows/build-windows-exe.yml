@@ -36,7 +36,6 @@ jobs:
       - name: The packaged program hears what the PC plays
         shell: pwsh
         run: |
-          python -c "import ctypes; ctypes.windll.ole32.CoInitializeEx(None, 0); import soundcard" 2>&1 | Select-Object -Last 1
           $p = Start-Process dist\VJVisuals\VJVisuals.exe -ArgumentList "--audio-test" -PassThru -Wait
           Get-Content audio-test.txt -Encoding utf8
           Get-Content "$env:LOCALAPPDATA\VJVisuals\vj.log" -Encoding utf8
