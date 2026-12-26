@@ -105,6 +105,7 @@ ES = {
     "key_genres": "Estilo", "key_presets": "Presets del estilo", "key_fx": "Efectos (mantener pulsado)",
     "transition_next": "Cambiar transición", "palette_next": "Colores siguientes", "palette_prev": "Colores anteriores",
     "key_tone": "Sensibilidad general", "key_nudge": "Retrasar o adelantar el pulso", "key_master": "Subir o bajar el máster", "output": "Pantalla completa",
+    "key_window_full": "Ventana de control a pantalla completa",
     "key_close": "Cerrar o salir de pantalla completa", "quit": "Salir del programa", "space": "Espacio", "enter": "Intro",
     "backspace": "Retroceso", "shift": "Mayús",
 }
@@ -185,7 +186,7 @@ EN = {
     "keys_scenes": "Visuals and styles", "keys_play": "Play", "keys_output": "Picture and output", "key_scenes": "Launch visual",
     "key_genres": "Style", "key_presets": "Style presets", "key_fx": "Effects (hold)", "transition_next": "Change transition",
     "palette_next": "Next colours", "palette_prev": "Previous colours", "key_tone": "Overall sensitivity", "key_nudge": "Nudge the beat back or forward",
-    "key_master": "Master up or down", "output": "Full screen", "key_close": "Close, or leave full screen", "quit": "Quit",
+    "key_master": "Master up or down", "output": "Full screen", "key_window_full": "Control window full screen", "key_close": "Close, or leave full screen", "quit": "Quit",
     "space": "Space", "enter": "Enter", "backspace": "Backspace", "shift": "Shift",
 }
 

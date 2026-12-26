@@ -11,7 +11,7 @@ ACTIONS = {                                    # key: (control id, key name)
     g.KEY_SPACE: ("tap", "space"), g.KEY_BACKSPACE: ("resync", "backspace"), g.KEY_ENTER: ("next", "enter"),
     g.KEY_KP_ENTER: ("next", "enter"), g.KEY_A: ("autopilot", "A"), g.KEY_H: ("hold", "H"), g.KEY_B: ("blackout", "B"),
     g.KEY_G: ("freeze", "G"), g.KEY_P: ("panic", "P"), g.KEY_T: ("transition.next", "T"), g.KEY_K: ("palette.prev", "K"),
-    g.KEY_L: ("palette.next", "L"), g.KEY_F: ("output", "F"), g.KEY_F11: ("output", "F11"), g.KEY_M: ("projector", "M"),
+    g.KEY_L: ("palette.next", "L"), g.KEY_F: ("output", "F"), g.KEY_M: ("projector", "M"),
     g.KEY_O: ("grid", "O"), g.KEY_LEFT: ("nudge.minus", "\uf060"), g.KEY_RIGHT: ("nudge.plus", "\uf061"),
 }
 GENRE_KEYS = {g.KEY_F1 + i: "genre." + k for i, k in enumerate(GENRES)}
@@ -23,7 +23,7 @@ SHEET = (
     ("keys_play", (("{enter}", "tip_next"), ("A", "autopilot"), ("H", "hold"), ("{space}", "tap"), ("{backspace}", "resync"),
                    ("\uf060  \uf061", "key_nudge"), ("Z  X  C  V  N", "key_fx"), ("S", "source"), ("+  /  −", "key_tone"))),
     ("keys_output", (("F", "output"), ("B", "blackout"), ("G", "freeze"), ("P", "panic"), ("\uf062  \uf063", "key_master"),
-                     ("M", "projector_mode"), ("O", "test_grid"), ("Esc", "key_close"), ("F12", "help"), ("Ctrl + Q", "quit"))),
+                     ("F11", "key_window_full"), ("M", "projector_mode"), ("O", "test_grid"), ("Esc", "key_close"), ("F12", "help"), ("Ctrl + Q", "quit"))),
 )
 PLUS = (g.KEY_EQUAL, g.KEY_KP_ADD, g.KEY_RIGHT_BRACKET)        # where + and - are on US and Spanish keyboards
 MINUS = (g.KEY_MINUS, g.KEY_KP_SUBTRACT, g.KEY_SLASH)
@@ -61,8 +61,13 @@ def handle(ui, key, action, mods):
             ui.close_popup = True
         elif app.output.is_open and app.output.fullscreen and app.output.monitor == app.output.home():
             app.output.close()                                     # it is covering this very screen
+        elif app.window_fullscreen:
+            app.toggle_window_fullscreen()
         elif ui.page != "live":
             ui.page = "live"
+        return
+    if key == g.KEY_F11:
+        app.toggle_window_fullscreen()
         return
     if key == g.KEY_F12:
         ui.help = not ui.help

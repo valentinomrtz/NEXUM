@@ -379,6 +379,38 @@ class App:
         ok = self.output.open(fullscreen=not self.args.windowed)
         self._after_output_open(ok)
 
+    _windowed = None                                   # (x, y, w, h, maximized) while the control window is full screen
+
+    @property
+    def window_fullscreen(self):
+        return self._windowed is not None
+
+    def toggle_window_fullscreen(self):
+        """Control window full screen, borderless on its own monitor: no video-mode
+        change, so a projector on another monitor is never disturbed."""
+        g = self.glfw
+        if self._windowed:
+            x, y, w, h, maxed = self._windowed
+            self._windowed = None
+            g.set_window_attrib(self.window, g.DECORATED, True)
+            g.set_window_size_limits(self.window, 960, 600, g.DONT_CARE, g.DONT_CARE)
+            g.set_window_pos(self.window, x, y)
+            g.set_window_size(self.window, w, h)
+            if maxed:
+                g.maximize_window(self.window)
+            return
+        m = self.output.home()
+        if m is None:
+            return
+        maxed = bool(g.get_window_attrib(self.window, g.MAXIMIZED))
+        if maxed:
+            g.restore_window(self.window)
+        self._windowed = (*g.get_window_pos(self.window), *g.get_window_size(self.window), maxed)
+        mx, my, mw, mh = m[2]
+        g.set_window_attrib(self.window, g.DECORATED, False)
+        g.set_window_pos(self.window, mx, my)
+        g.set_window_size(self.window, mw, mh)
+
     def _after_output_open(self, ok):
         if not ok:
             self.toast("output_failed", warn=True)
@@ -824,8 +856,12 @@ class App:
     def close(self):
         g = self.glfw
         w = self.project["window"]
-        w["maximized"] = bool(g.get_window_attrib(self.window, g.MAXIMIZED))
-        if not w["maximized"]:
+        if self._windowed:                             # remember the window, not the full screen
+            w["x"], w["y"], w["w"], w["h"], w["maximized"] = self._windowed
+            w["maximized"] = bool(w["maximized"])
+        else:
+            w["maximized"] = bool(g.get_window_attrib(self.window, g.MAXIMIZED))
+        if not w["maximized"] and not self._windowed:
             w["x"], w["y"] = g.get_window_pos(self.window)
             w["w"], w["h"] = g.get_window_size(self.window)
         self.project.save()
