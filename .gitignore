@@ -6,5 +6,7 @@ venv/
 build/
 dist/
 *.spec
+!packaging.spec
 shots/
 *.log
+*.lnk

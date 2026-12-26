@@ -234,7 +234,7 @@ class Engine:
             return self.output
         img = self.fx.apply(img, a)
         self.post.finish(img, look, self.settings, self.output)
-        self.ctx.gc()
+        self.gfx.collect()
         return self.output
 
     def _compose(self, a):

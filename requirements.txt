@@ -1,8 +1,8 @@
-soundcard>=0.4.3
-numpy>=1.24
-# pygame-ce (Community Edition) instead of upstream pygame: same `import
-# pygame` API, drop-in compatible, but ships prebuilt wheels for new Python
-# versions much faster -- avoids "Failed to build 'pygame'" source-build
-# errors on recent Python releases (e.g. 3.13/3.14) that lack a Visual
-# Studio / build toolchain on Windows.
-pygame-ce>=2.5.0
+# Python 3.10 - 3.12 recommended (python-rtmidi has no wheels for newer versions yet)
+moderngl>=5.12
+glfw>=2.7
+imgui-bundle>=1.6
+PyOpenGL>=3.1.7
+numpy>=2.0
+soundcard>=0.4.4
+python-rtmidi>=1.5.8

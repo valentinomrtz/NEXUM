@@ -260,8 +260,17 @@ class Gfx:
     def __init__(self, ctx):
         self.ctx = ctx
         ctx.gc_mode = "context_gc"   # free GL objects dropped by Python, safely, in ctx.gc()
+        ctx.enable(moderngl.PROGRAM_POINT_SIZE)
         self._programs = {}
         self.max_samples = min(4, ctx.info["GL_MAX_SAMPLES"] if "GL_MAX_SAMPLES" in ctx.info else 4)
+
+    def collect(self):
+        """Free GL objects Python has dropped. (ctx.gc() trips over objects
+        that were also released explicitly.)"""
+        while self.ctx.objects:
+            obj = self.ctx.objects.popleft()
+            if hasattr(obj, "release"):
+                obj.release()
 
     def program(self, vert, frag=None, geom=None, tcs=None, tes=None, varyings=(), defines=None):
         """Compile (and cache) a program from files under shaders/ or source."""

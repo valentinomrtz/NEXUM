@@ -19,5 +19,8 @@ void main() {
     vec3 sc = mix(g_pal[1].rgb, mix(g_pal[2].rgb, g_pal[4].rgb, .45), smoothstep(.0, 1., yy)) * (2.0 + 1.6 * kick);
     c = mix(c, sc, disc * slit * u_sun * 1.3 > 1. ? 1. : disc * slit * min(1., u_sun * 1.3));
     c += g_pal[2].rgb * exp(-abs(r - 1.) * 9.) * .5 * u_sun;
+    float an = atan(p.y, p.x);
+    float rays = pow(.5 + .5 * noise(vec3(cos(an) * 3., sin(an) * 3., flow * .4)), 2.) * exp(-max(r - 1., 0.) * .9) * step(1., r);
+    c += mix(g_pal[1].rgb, g_pal[4].rgb, .35) * rays * (.15 * energy + .9 * buildup + 2.6 * drop) * u_sun;
     o = vec4(c, 1.);
 }

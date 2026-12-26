@@ -31,7 +31,7 @@ class Horizon(Scene):
 
     def update(self, a, flow):
         k = self.bump.step(a.kick, a.dt)
-        self.cam.fov = 58 - 3 * k
+        self.cam.fov = 58 - 3 * k - 9 * a.buildup + 16 * a.drop ** 2
         self.cam.pos = np.array([math.sin(flow * 0.13) * 1.6, 1.15 + 0.25 * math.sin(flow * 0.2) + 0.06 * k, 7.0])
         self.cam.target = np.array([math.sin(flow * 0.09) * 0.8, 1.35, -6.0])
         self.cam.up = (math.sin(flow * 0.11) * 0.06, 1, 0)
