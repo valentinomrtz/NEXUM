@@ -7,6 +7,7 @@ import os
 import random
 import sys
 import time
+import traceback
 from pathlib import Path
 
 LOG = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "VJVisuals" / "vj.log"
@@ -45,8 +46,8 @@ def main():
     if args.self_check:
         try:
             self_check()
-        except BaseException as exc:
-            Path("self-check.txt").write_text(repr(exc), encoding="utf-8")
+        except BaseException:
+            Path("self-check.txt").write_text(traceback.format_exc(), encoding="utf-8")
             sys.exit(1)
         sys.exit(0)
     try:
