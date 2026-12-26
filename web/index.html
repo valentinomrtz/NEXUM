@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VJ Visuals Generator</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="canvas"></canvas>
+
+    <div id="panel">
+      <button id="panelToggle" title="Hide panel (H)">☰</button>
+
+      <div class="panel-body">
+        <h1>VJ Visuals Generator</h1>
+        <p class="hint">Real-time, audio-reactive visuals driven by whatever is playing on this computer.</p>
+
+        <label for="sourceSelect">Audio source</label>
+        <select id="sourceSelect">
+          <option value="system">System / tab audio (share screen or tab, enable "Share audio")</option>
+          <option value="mic">Microphone / line-in (e.g. loopback device)</option>
+        </select>
+
+        <select id="micSelect" hidden></select>
+
+        <div class="btn-row">
+          <button id="connectBtn">Connect</button>
+          <button id="disconnectBtn" disabled>Disconnect</button>
+        </div>
+
+        <p id="status" class="status">Not connected.</p>
+
+        <div class="meters">
+          <div class="meter"><span>Level</span><div class="bar"><i id="levelBar"></i></div></div>
+          <div class="meter"><span>Bass</span><div class="bar"><i id="bassBar"></i></div></div>
+          <div class="meter"><span>Mid</span><div class="bar"><i id="midBar"></i></div></div>
+          <div class="meter"><span>Treble</span><div class="bar"><i id="trebleBar"></i></div></div>
+        </div>
+        <p class="bpm">BPM: <span id="bpmValue">--</span></p>
+
+        <div class="modes">
+          <button data-mode="bars" class="active">1 · Spectrum</button>
+          <button data-mode="radial">2 · Radial</button>
+          <button data-mode="particles">3 · Particles</button>
+        </div>
+
+        <button id="fullscreenBtn">Fullscreen (F)</button>
+        <p class="hint small">Press H to hide/show this panel.</p>
+      </div>
+    </div>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+# Python 3.10 - 3.12 recommended (python-rtmidi has no wheels for newer versions yet)
+moderngl>=5.12
+glfw>=2.7
+imgui-bundle>=1.6
+PyOpenGL>=3.1.7
+numpy>=2.0
+soundcard>=0.4.6
+python-rtmidi>=1.5.8
