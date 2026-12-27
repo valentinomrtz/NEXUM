@@ -45,11 +45,14 @@ SILENT_FOR = 2.5          # s of silence before Auto looks elsewhere
 PROBE_TIME = 0.5          # s each device is listened to while searching
 PROBE_TIMEOUT = 3.0       # s a device may take to deliver before it is skipped
 REOPEN_EVERY = 1.5        # s between attempts on a device that failed
+BUSY_RETRY = 2.0          # s between attempts on a device held in exclusive mode
 _AUTO_WAIT = (0.5, 3.0)   # s between searches: first, and after backing off
+
+BUSY = "locked by another program (ASIO or exclusive mode)"
 
 # HRESULTs that deserve a human explanation
 _ERRORS = {
-    "0x8889000a": "locked by another program (ASIO or exclusive mode)",
+    "0x8889000a": BUSY,
     "0x88890004": "disconnected",
     "0x88890008": "audio format not supported",
     "0x88890010": "Windows Audio service is not running",
@@ -210,8 +213,8 @@ class _Tap(threading.Thread):
                 self._record()
         except Exception as exc:
             self.error = _explain(exc)
-            if not self.quit.is_set():
-                log.info("%s: %s", self.source.name, exc)
+            if not self.quit.is_set():            # a busy device is retried every 2 s: keep the log short
+                (log.debug if self.error == BUSY else log.info)("%s: %s", self.source.name, exc)
 
     def _record(self):
         try:
@@ -313,6 +316,7 @@ class AudioInput:
         self.samplerate, self.blocksize = samplerate, blocksize
         self.status = "Closed"
         self.current = None                  # Source being heard, or None
+        self.busy = None                     # Source held by another program, or None
         self._wanted = None                  # source id, None = Auto
         self._chunks, self._lock = deque(), threading.Lock()
         self._size, self._limit = 0, samplerate   # keep at most 1 s unread
@@ -347,6 +351,7 @@ class AudioInput:
     def open(self, source_id=None):
         """Listen to a Source.id, or to wherever the music is (None = Auto)."""
         self.close()
+        self.busy = None
         self._wanted = getattr(source_id, "id", source_id)
         self._quit = threading.Event()
         self.status = "Searching for audio..."
@@ -375,6 +380,7 @@ class AudioInput:
             self._thread.join(timeout=2.0)
         self._thread = None
         self.status = "Closed"
+        self.busy = None
         self.read()
 
     def __enter__(self):
@@ -452,6 +458,16 @@ class AudioInput:
                 continue
             name = entry[0].name
             tap = self._open_tap(*entry)
+            end = time.monotonic() + PROBE_TIMEOUT
+            while tap and not tap.error and not tap.opened and time.monotonic() < end:
+                yield 0.05                    # see whether it opens before trusting it
+            if tap and tap.error == BUSY:
+                self.busy = entry[0]
+                log.info("%s is held in exclusive mode, waiting for it", name)
+                tap = yield from self._while_busy()
+                self.busy = None
+                if tap is None:
+                    continue
             self._use(tap)
             while self._alive(tap):
                 if tap.opened:
@@ -462,12 +478,62 @@ class AudioInput:
             self._use(None)
             yield REOPEN_EVERY
 
+    def _probe(self, entries):
+        """Open each entry briefly; returns the taps once they had time to be heard."""
+        probes = [p for e in entries if (p := self._open_tap(*e))]
+        deadline = time.monotonic() + PROBE_TIMEOUT
+        while time.monotonic() < deadline and any(
+                not p.error and (not p.opened or time.monotonic() - p.opened < PROBE_TIME) for p in probes):
+            yield 0.05
+        return probes
+
+    def _while_busy(self):
+        """The chosen device is held by another program. Keep listening to the
+        best other output with music, try the chosen one every BUSY_RETRY s,
+        and return its new tap as soon as it is free (None if it is gone)."""
+        name, retry, search = self.busy.name, time.monotonic() + BUSY_RETRY, 0.0
+        try:
+            while True:
+                now = time.monotonic()
+                if now >= retry:
+                    entry = _devices().get(self._wanted)
+                    if entry is None:
+                        return None           # unplugged: the caller waits for it
+                    probes = yield from self._probe([entry])
+                    if probes and not probes[0].error:
+                        log.info("%s is free again", name)
+                        return probes[0]
+                    for p in probes:
+                        self._drop(p)
+                    retry = time.monotonic() + BUSY_RETRY
+                tap = self._tap
+                if not (self._alive(tap) and tap.silent_for < SILENT_FOR) and now >= search:
+                    entries = [e for i, e in _devices().items() if e[0].kind == "output" and i != self._wanted
+                               and not (tap and i == tap.source.id)]
+                    probes = yield from self._probe(entries)
+                    heard = [p for p in probes if not p.error and p.loudness > SILENCE]
+                    if heard:
+                        self._use(max(heard, key=lambda p: p.loudness))
+                    elif tap and not self._alive(tap):
+                        self._use(None)
+                    for p in probes:
+                        if p is not self._tap:
+                            self._drop(p)
+                    search = time.monotonic() + _AUTO_WAIT[1]
+                tap = self._tap
+                using = f", using {tap.source}" if self._alive(tap) and tap.silent_for < SILENT_FOR else ""
+                self.status = f"{name} is {BUSY}{using}, retrying..."
+                yield 0.1
+        finally:
+            self._use(None)
+
     def _auto(self):
         wait = _AUTO_WAIT[0]
         while True:
             tap = self._tap
             if self._alive(tap) and tap.last_signal and tap.silent_for < SILENT_FOR:
                 self.status = f"Listening: {tap.source}"
+                self.busy = None
                 wait = _AUTO_WAIT[0]
                 yield 0.1
                 continue
@@ -496,6 +562,7 @@ class AudioInput:
                     self._use(max(heard, key=lambda p: p.loudness))
                     log.info("audio found on %s", self._tap.source)
                     continue
+                self.busy = next((p.source for p in probes if p.error == BUSY), None)
                 if tap is None:               # wait on the most likely device
                     idle = [p for p in probes if not p.error]
                     if idle:

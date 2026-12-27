@@ -3,6 +3,8 @@ import logging
 import time
 
 import glfw
+import moderngl
+import numpy as np
 from imgui_bundle import imgui
 
 from . import theme as T
@@ -27,6 +29,7 @@ class ControlUI:
         self.backend = ImguiBackend(app.ctx, app.window)
         self.k = Kit(self.backend.image)
         self.thumbs = self._load_thumbs()
+        self.brand = self._load_brand()
         self.page, self.help = "live", False
         self.ctx_target = None                 # what the right-click menu is about
         self._open, self._popup_pos = None, (0, 0)
@@ -36,6 +39,22 @@ class ControlUI:
         self.shell = Shell(self)
         self.pages = {"live": LivePage(self), "projector": ProjectorPage(self), "midi": MidiPage(self),
                       "settings": SettingsPage(self)}
+
+    def _load_brand(self):
+        """The NEXUM mark and logo as white textures with their artwork in alpha."""
+        from .. import brand
+        out = {}
+        for key in ("mark", "logo"):
+            a = brand.assets().get(key)
+            if a is None:
+                continue
+            rgba = np.full((*a.shape, 4), 255, np.uint8)
+            rgba[..., 3] = a
+            tex = self.app.ctx.texture((a.shape[1], a.shape[0]), 4, rgba.tobytes(), alignment=1)
+            tex.build_mipmaps()
+            tex.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+            out[key] = tex
+        return out
 
     def _load_thumbs(self):
         out = {}

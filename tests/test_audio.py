@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from vj_visuals.audio.analyzer import Analyzer  # noqa: E402
-from vj_visuals.audio.frame import N_BANDS, N_WAVE  # noqa: E402
+from nexum.audio.analyzer import Analyzer  # noqa: E402
+from nexum.audio.frame import N_BANDS, N_WAVE  # noqa: E402
 
 SR = 48000
 
@@ -489,7 +489,7 @@ class FakeWasapi:
 
 def test_auto_source():
     """The device-following logic, without any sound card."""
-    from vj_visuals.audio import capture
+    from nexum.audio import capture
     fake = FakeWasapi()
     pc, ddj, projector = fake.mics
     saved = {k: getattr(capture, k) for k in ("_sc", "SILENT_FOR", "PROBE_TIME", "_AUTO_WAIT", "REOPEN_EVERY")}
@@ -535,6 +535,56 @@ def test_auto_source():
         t = time.time()
         a.close()
         assert time.time() - t < 1.5 and a.current is None and len(a.read()) == 0
+    finally:
+        a.close()
+        for k, v in saved.items():
+            setattr(capture, k, v)
+
+
+def test_busy_source():
+    """The chosen device is held in exclusive mode (Traktor on its own sound card):
+    no dead error, listen elsewhere meanwhile, and take the device once it is free."""
+    from nexum.audio import capture
+    fake = FakeWasapi()
+    pc, ddj, projector = fake.mics
+    saved = {k: getattr(capture, k) for k in ("_sc", "SILENT_FOR", "PROBE_TIME", "_AUTO_WAIT", "REOPEN_EVERY", "BUSY_RETRY")}
+    capture._sc, capture.SILENT_FOR, capture.PROBE_TIME = (lambda: fake), 0.4, 0.1
+    capture._AUTO_WAIT, capture.REOPEN_EVERY, capture.BUSY_RETRY = (0.1, 0.2), 0.2, 0.3
+    a = capture.AudioInput()
+
+    def until(condition, what, limit=8):
+        end = time.time() + limit
+        while not condition():
+            assert time.time() < end, (what, a.status, a.current, a.busy)
+            time.sleep(0.02)
+
+    try:
+        ddj.fail, pc.level = "Error 0x8889000a", 0.5
+        a.open("b")
+        until(lambda: a.busy and a.busy.id == "b", "marks the device busy")
+        until(lambda: a.current and a.current.id == "a", "listens to another output meanwhile")
+        assert "DDJ-400" in a.status and "Speakers" in a.status, a.status
+        time.sleep(0.2)
+        a.read()
+        time.sleep(0.2)
+        assert np.allclose(a.read(), 0.5), "the stand-in is not heard"
+        ddj.fail, ddj.level = None, 0.2                  # the DJ software lets go
+        t = time.time()
+        until(lambda: a.current and a.current.id == "b" and a.busy is None, "takes the device once free")
+        assert time.time() - t < 5
+        a.read()
+        time.sleep(0.2)
+        assert np.allclose(a.read(), 0.2), "still hearing the stand-in"
+        ddj.fail = "Error 0x8889000a"                    # taken again mid-show (and unplugged)
+        until(lambda: a.busy and a.current and a.current.id == "a", "falls back again")
+        pc.level = 0.0                                   # nothing else plays: busy, no error, say so
+        until(lambda: a.busy and "using" not in a.status, "says nothing is heard")
+        ddj.fail = None
+        until(lambda: a.current and a.current.id == "b", "recovers from nothing")
+        # Auto mode tells which device is busy when nothing is heard
+        ddj.fail, ddj.level = "Error 0x8889000a", 0.0
+        a.open()
+        until(lambda: a.busy and a.busy.id == "b", "auto reports the busy device")
     finally:
         a.close()
         for k, v in saved.items():

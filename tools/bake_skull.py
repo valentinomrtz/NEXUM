@@ -1,5 +1,5 @@
 """Sculpts the skull (and the serpent's head) as signed distance functions and bakes them to
-vj_visuals/assets/skull*.npz. Only numpy is needed, and only here: the program just loads the result.
+nexum/assets/skull*.npz. Only numpy is needed, and only here: the program just loads the result.
 
   python tools/bake_skull.py [skull|serpent] [--detail 0.8] [--out DIR]
 
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-ASSETS = Path(__file__).resolve().parent.parent / "vj_visuals" / "assets"
+ASSETS = Path(__file__).resolve().parent.parent / "nexum" / "assets"
 
 # --------------------------------------------------------------------------------------------- SDF kit
 V = lambda *a: np.array(a, dtype=np.float32)

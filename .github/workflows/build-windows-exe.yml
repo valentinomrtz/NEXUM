@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, claude/audio-realtime-analyzer-sk0kfk]
-    paths: ["vj_visuals/**", "main.py", "requirements.txt", "packaging.spec", "tests/**", ".github/workflows/build-windows-exe.yml"]
+    paths: ["nexum/**", "main.py", "requirements.txt", "packaging.spec", "brand/**", "tests/**", ".github/workflows/build-windows-exe.yml"]
 
 jobs:
   test:
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: sudo apt-get update -q && sudo apt-get install -y -q libgl1-mesa-dri libglx-mesa0 libegl1 libgl1 xvfb libasound2-dev libjack-dev
-      - run: pip install -r requirements.txt pytest pillow
+      - run: pip install -r requirements.txt pytest
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" python -m pytest -q tests
 
   build:
@@ -28,7 +28,7 @@ jobs:
       - name: The packaged program starts
         shell: pwsh
         run: |
-          $p = Start-Process dist\VJVisuals\VJVisuals.exe -ArgumentList "--self-check" -PassThru -Wait
+          $p = Start-Process dist\NEXUM\NEXUM.exe -ArgumentList "--self-check" -PassThru -Wait
           if (Test-Path self-check.txt) { Get-Content self-check.txt }
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
       - name: Virtual sound card
@@ -36,20 +36,20 @@ jobs:
       - name: The packaged program hears what the PC plays
         shell: pwsh
         run: |
-          $p = Start-Process dist\VJVisuals\VJVisuals.exe -ArgumentList "--audio-test" -PassThru -Wait
+          $p = Start-Process dist\NEXUM\NEXUM.exe -ArgumentList "--audio-test" -PassThru -Wait
           Get-Content audio-test.txt -Encoding utf8
-          Get-Content "$env:LOCALAPPDATA\VJVisuals\vj.log" -Encoding utf8
+          Get-Content "$env:LOCALAPPDATA\NEXUM\nexum.log" -Encoding utf8
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
       - name: Package
         shell: pwsh
         run: |
-          Copy-Item LEEME-PREVIA.txt dist\VJVisuals\LEEME.txt
-          Set-Content dist\VJVisuals\VERSION.txt "$env:GITHUB_SHA"
-          Compress-Archive dist\VJVisuals VJVisuals-windows.zip
+          Copy-Item LEEME.txt dist\NEXUM\LEEME.txt
+          Set-Content dist\NEXUM\VERSION.txt "$env:GITHUB_SHA"
+          Compress-Archive dist\NEXUM NEXUM-windows.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: VJVisuals-windows
-          path: VJVisuals-windows.zip
+          name: NEXUM-windows
+          path: NEXUM-windows.zip
           retention-days: 90
 
   release:
@@ -61,9 +61,9 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: VJVisuals-windows }
+        with: { name: NEXUM-windows }
       - name: Publish the rolling Windows release (used by actualizar.bat)
         run: |
-          gh release view windows-latest >/dev/null 2>&1 || gh release create windows-latest --target "$GITHUB_SHA" --title "VJ Visuals for Windows" --notes ""
-          gh release upload windows-latest VJVisuals-windows.zip --clobber
-          gh release edit windows-latest --latest --notes "Descomprime y abre VJVisuals.exe. Compilado automáticamente desde el commit $GITHUB_SHA."
+          gh release view windows-latest >/dev/null 2>&1 || gh release create windows-latest --target "$GITHUB_SHA" --title "NEXUM para Windows" --notes ""
+          gh release upload windows-latest NEXUM-windows.zip --clobber
+          gh release edit windows-latest --latest --notes "Descomprime y abre NEXUM.exe. Compilado automáticamente desde el commit $GITHUB_SHA."

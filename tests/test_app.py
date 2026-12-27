@@ -5,19 +5,19 @@ import random
 import numpy as np
 import pytest
 
-from vj_visuals import genres
-from vj_visuals.audio.demo import DemoTrack
-from vj_visuals.audio.frame import AudioFrame
-from vj_visuals.autopilot import CAP, Autopilot, SceneInfo
-from vj_visuals.core.fx import FX
-from vj_visuals.core.palette import PALETTES
-from vj_visuals.core.transitions import Transitions
-from vj_visuals.midi import MidiHub, device_name, parse
-from vj_visuals.output import SQUARE, Governor, cadence, convex, homography
-from vj_visuals.project import DEFAULTS, Project
-from vj_visuals.scenes import load_all
-from vj_visuals.ui.controls import HOLD, KNOB, TOGGLE, TRIGGER, Control
-from vj_visuals.ui.strings import EN, ES, NAMES_ES
+from nexum import genres
+from nexum.audio.demo import DemoTrack
+from nexum.audio.frame import AudioFrame
+from nexum.autopilot import CAP, Autopilot, SceneInfo
+from nexum.core.fx import FX
+from nexum.core.palette import PALETTES
+from nexum.core.transitions import Transitions
+from nexum.midi import MidiHub, device_name, parse
+from nexum.output import SQUARE, Governor, cadence, convex, homography
+from nexum.project import DEFAULTS, Project
+from nexum.scenes import load_all
+from nexum.ui.controls import HOLD, KNOB, TOGGLE, TRIGGER, Control
+from nexum.ui.strings import EN, ES, NAMES_ES
 
 SCENES = {n: SceneInfo(n, c, e, ("Ember", "Abyss", "Ice"), (("a", 0.0, 1.0), ("b", 0.0, 1.0))) for n, c, e in (
     ("calm1", "Liquid", (0.0, 0.4)), ("calm2", "Worlds", (0.0, 0.5)), ("mid1", "Models", (0.2, 0.8)),

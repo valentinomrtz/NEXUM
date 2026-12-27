@@ -1,7 +1,7 @@
 # Writing a visual
 
-One visual = `vj_visuals/scenes/<name>.py` (a `Scene` subclass, auto-discovered) plus shaders in
-`vj_visuals/shaders/scenes/<name>*`. `horizon` is the reference example. Read these before starting:
+One visual = `nexum/scenes/<name>.py` (a `Scene` subclass, auto-discovered) plus shaders in
+`nexum/shaders/scenes/<name>*`. `horizon` is the reference example. Read these before starting:
 `core/scene.py`, `core/gfx.py`, `core/geometry.py`, `core/mathx.py`, `shaders/common/*.glsl`, `audio/frame.py`.
 
 ## The bar

@@ -18,8 +18,8 @@ from .project import LOOK, Project, config_dir
 
 log = logging.getLogger("vj.app")
 DEMO = "demo"
-TITLE = "VJ Visuals"
-LOG_NAME = "vj.log"
+TITLE = "NEXUM"
+LOG_NAME = "nexum.log"
 
 
 # -- platform -----------------------------------------------------------------------
@@ -90,7 +90,7 @@ class KeepAwake:
             else:
                 os.nice(5)
                 cmd = (["caffeinate", "-dims", "-w", str(os.getpid())] if sys.platform == "darwin" else
-                       ["systemd-inhibit", "--what=idle:sleep", "--who=VJ Visuals", "--why=Live show",
+                       ["systemd-inhibit", "--what=idle:sleep", "--who=NEXUM", "--why=Live show",
                         "tail", f"--pid={os.getpid()}", "-f", "/dev/null"])
                 self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                              stderr=subprocess.DEVNULL)
@@ -213,6 +213,11 @@ class AudioHub:
         return self.input.rms if self.input and not self.is_demo else 0.0
 
     @property
+    def busy(self):
+        """Source held by another program in exclusive mode, or None."""
+        return self.input.busy if self.input and not self.is_demo else None
+
+    @property
     def exclusive(self):
         """Another program (DJ software in ASIO/exclusive mode) holds the device."""
         return bool(self.input) and "locked" in (self.input.status or "")
@@ -279,6 +284,8 @@ class App:
     def _make_window(self):
         glfw, w = self.glfw, self.project["window"]
         prefer_fast_gpu()
+        from . import brand
+        brand.claim_taskbar()
         if not glfw.init():
             raise RuntimeError("GLFW")
         glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 4)
@@ -291,6 +298,7 @@ class App:
         self.window = glfw.create_window(max(960, size[0]), max(600, size[1]), TITLE, None, None)
         if not self.window:
             raise RuntimeError("OpenGL 4.1")
+        brand.set_icon(glfw, self.window)
         glfw.set_window_size_limits(self.window, 960, 600, glfw.DONT_CARE, glfw.DONT_CARE)
         if w["x"] is not None and w["y"] is not None and not self.args.size:
             from .output import monitors
@@ -881,7 +889,7 @@ def _size(text):
 
 
 def parse_args(argv=None):
-    ap = argparse.ArgumentParser(prog="vj-visuals", description="Visuales en directo que siguen la música.")
+    ap = argparse.ArgumentParser(prog="nexum", description="Visuales en directo que siguen la música.")
     ap.add_argument("--audio-test", action="store_true",
                     help="tocar un ritmo, comprobar que se oye y dejar el resultado en audio-test.txt")
     ap.add_argument("--demo", action="store_true", help="usar la pista de demostración en lugar del audio del ordenador")

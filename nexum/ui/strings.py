@@ -44,6 +44,14 @@ ES = {
     "tip_source": "Elige aquí de dónde escucha la música.", "searching_devices": "Buscando dispositivos…",
     "source_none": "No hay ninguna salida de sonido en este equipo", "source_error": "El sistema de audio no responde",
     "source_busy": "ocupado", "default": "predeterminado",
+    "busy_title": "TARJETA OCUPADA", "busy_short": "{dev} ocupada",
+    "busy_using": "{dev} la tiene otro programa en modo exclusivo. Mientras tanto escucho {other}; me conecto a {dev} en cuanto quede libre.",
+    "busy_waiting": "{dev} la tiene otro programa en modo exclusivo y no suena nada más. Me conecto sola en cuanto quede libre.",
+    "busy_fix": "Cómo liberarla",
+    "busy_guide": "Traktor: Preferences → Audio Setup → Audio Device → elige la misma tarjeta con «WASAPI (Shared)» o «Windows Audio», "
+    "no «Exclusive» ni ASIO. Con modo compartido el programa la oye sin cerrar nada y se conecta solo en unos segundos. "
+    "Algunos notan algo más de latencia en compartido: pruébalo antes de la fiesta. Si no puedes cambiarlo, conecta la "
+    "salida REC/BOOTH a una entrada de línea y elígela abajo.",
     "source_hint": "Elige la salida cuya barra se mueve con tu música. Si ninguna se mueve, tu programa de DJ está usando ASIO: cámbialo a WASAPI compartido, o conecta la salida REC/BOOTH a una entrada de línea.",
     "tip_tone_overall": "Cuánto reaccionan los visuales a toda la música. Doble clic: normal.",
     "tip_tone_bass": "Cuánto reaccionan al bombo y al bajo. Doble clic: normal.",
@@ -140,6 +148,14 @@ EN = {
     "tip_source": "Choose where the music is heard from.", "searching_devices": "Looking for devices…",
     "source_none": "This computer has no sound output", "source_error": "The audio system does not answer",
     "source_busy": "busy", "default": "default",
+    "busy_title": "SOUND CARD BUSY", "busy_short": "{dev} busy",
+    "busy_using": "Another program holds {dev} in exclusive mode. Meanwhile listening to {other}; switching to {dev} as soon as it is free.",
+    "busy_waiting": "Another program holds {dev} in exclusive mode and nothing else is playing. Connecting by itself as soon as it is free.",
+    "busy_fix": "How to free it",
+    "busy_guide": "Traktor: Preferences → Audio Setup → Audio Device → choose the same card with \"WASAPI (Shared)\" or \"Windows Audio\", "
+    "not \"Exclusive\" or ASIO. In shared mode it is heard without closing anything and connects by itself in a few seconds. "
+    "Some notice a little more latency in shared mode: try it before the gig. If you cannot change it, plug the REC/BOOTH "
+    "out into a line input and pick that below.",
     "source_hint": "Pick the output whose bar moves with your music. If none does, your DJ software is using ASIO: switch it to shared WASAPI, or feed the REC/BOOTH output into a line input.",
     "tip_tone_overall": "How much the visuals react to all the music. Double click: normal.",
     "tip_tone_bass": "How much they react to kick and bass. Double click: normal.",

@@ -7,6 +7,7 @@ import json
 import logging
 import math
 import os
+import shutil
 import sys
 import threading
 import time
@@ -46,15 +47,22 @@ _OPTIONAL = {"source": str, "enabled": bool, "x": int, "y": int}
 
 
 def config_dir():
-    env = os.environ.get("VJ_CONFIG_DIR")
+    env = os.environ.get("NEXUM_CONFIG_DIR") or os.environ.get("VJ_CONFIG_DIR")
     if env:
         p = Path(env)
-    elif sys.platform == "win32":
-        p = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "VJVisuals"
-    elif sys.platform == "darwin":
-        p = Path.home() / "Library" / "Application Support" / "VJ Visuals"
     else:
-        p = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "vj-visuals"
+        if sys.platform == "win32":
+            base, names = Path(os.environ.get("LOCALAPPDATA") or Path.home()), ("NEXUM", "VJVisuals")
+        elif sys.platform == "darwin":
+            base, names = Path.home() / "Library" / "Application Support", ("NEXUM", "VJ Visuals")
+        else:
+            base, names = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"), ("nexum", "vj-visuals")
+        p, old = base / names[0], base / names[1]
+        if not p.exists() and old.is_dir():          # the program used to be called VJ Visuals: keep its settings
+            try:
+                shutil.copytree(old, p)
+            except OSError:
+                pass
     p.mkdir(parents=True, exist_ok=True)
     return p
 

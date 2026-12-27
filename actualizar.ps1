@@ -2,10 +2,10 @@
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"      # Invoke-WebRequest es lentisimo con la barra de progreso
 Set-Location $PSScriptRoot
-$url = "https://github.com/valentinomrtz/VJ_Visuals_Generator/releases/download/windows-latest/VJVisuals-windows.zip"
+$url = "https://github.com/valentinomrtz/NEXUM/releases/download/windows-latest/NEXUM-windows.zip"
 
-if (Get-Process VJVisuals -ErrorAction SilentlyContinue) {
-    Write-Host "Cierra VJ Visuals antes de actualizar." -ForegroundColor Yellow
+if (Get-Process NEXUM, VJVisuals -ErrorAction SilentlyContinue) {
+    Write-Host "Cierra NEXUM antes de actualizar." -ForegroundColor Yellow
     exit 1
 }
 if ((Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path .git)) {
@@ -15,21 +15,25 @@ if ((Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path .git)) {
 }
 
 Write-Host "Descargando el programa..."
-$zip = Join-Path $env:TEMP "VJVisuals-windows.zip"
+$zip = Join-Path $env:TEMP "NEXUM-windows.zip"
 $new = Join-Path $PSScriptRoot "dist\nuevo"
 Invoke-WebRequest $url -OutFile $zip -UseBasicParsing
 if (Test-Path $new) { Remove-Item $new -Recurse -Force }
 Expand-Archive $zip $new                      # se instala solo si la descarga y el zip son buenos
-$app = Join-Path $PSScriptRoot "dist\VJVisuals"
+$app = Join-Path $PSScriptRoot "dist\NEXUM"
 if (Test-Path $app) { Remove-Item $app -Recurse -Force }
-Move-Item (Join-Path $new "VJVisuals") $app
+Move-Item (Join-Path $new "NEXUM") $app
 Remove-Item $new, $zip -Recurse -Force
 Get-ChildItem $app -Recurse | Unblock-File
 
-$exe = Join-Path $app "VJVisuals.exe"
-$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $PSScriptRoot "VJ Visuals.lnk"))
+# restos del nombre antiguo
+foreach ($old in (Join-Path $PSScriptRoot "dist\VJVisuals"), (Join-Path $PSScriptRoot "VJ Visuals.lnk")) {
+    if (Test-Path $old) { Remove-Item $old -Recurse -Force }
+}
+$exe = Join-Path $app "NEXUM.exe"
+$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $PSScriptRoot "NEXUM.lnk"))
 $lnk.TargetPath = $exe
 $lnk.WorkingDirectory = $app
 $lnk.Save()
-Write-Host "Listo. Abre 'VJ Visuals' en esta carpeta." -ForegroundColor Green
+Write-Host "Listo. Abre 'NEXUM' en esta carpeta." -ForegroundColor Green
 Start-Process $exe

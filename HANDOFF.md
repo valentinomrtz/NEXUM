@@ -1,9 +1,9 @@
-# HANDOFF: VJ Visuals 2.0
+# HANDOFF: NEXUM (antes VJ Visuals 2.0)
 
 Documento para continuar el proyecto desde Claude Code (CLI) en el PC del usuario (Windows).
 Responder siempre en **español**.
 
-- **Repo:** https://github.com/valentinomrtz/VJ_Visuals_Generator (público)
+- **Repo:** https://github.com/valentinomrtz/NEXUM (público)
 - **Rama:** `claude/audio-realtime-analyzer-sk0kfk`
 - **Release:** `windows-latest`, la publica sola el CI en cada push que pase las pruebas
 
@@ -19,6 +19,17 @@ Responder siempre en **español**.
 8. Al terminar, **reescribir el README**.
 
 ## 2. Estado actual
+
+### Sesión del 27-12-2026 en el PC del usuario (Windows 11, Intel Iris Xe, pantalla 2880×1800 al 200 %)
+- **Nombre nuevo: NEXUM.** Paquete `nexum/`, `NEXUM.exe`, `NEXUM-windows.zip`, repo `valentinomrtz/NEXUM`. Logo en `brand/NexumLogo.png`; `tools/make_brand.py` genera `brand/nexum.ico` (exe) y `nexum/assets/brand.npz` (icono de ventanas, marca de la cabecera y logo de la pantalla de carga, sin Pillow).
+- **F11**: ventana de control a pantalla completa sin bordes (F sigue siendo la salida). Probado aquí.
+- **Sección 4, pasos 1 y 2 hechos**: estado `busy` en `capture.py` (`AudioInput.busy`, reintento cada 2 s, escucha otra salida mientras tanto, se pasa sola al liberarse), cartel ámbar "TARJETA OCUPADA" y guía de Traktor en la lista de fuentes. Prueba `test_busy_source` con dispositivo falso. **No probado aún con Traktor en exclusivo de verdad**: el usuario no tenía la controladora; se puede reproducir poniendo Traktor en *WASAPI Exclusive* sobre los altavoces Realtek.
+- En este PC: self-check OK, 40/40 `test_app`, `test_audio` OK salvo `test_cpu`, que queda justo en el límite (1,5 ms por fotograma; el reloj de hilo de Windows tiene 15,6 ms de resolución). Falla igual sin los cambios.
+- Arreglado: los rótulos de sensibilidad se pisaban en ventanas estrechas.
+- **Rendimiento (sin medir en serio)**: con la Iris Xe la interfaz marcó 12-40 fps con el regulador bajando al 35-50 %. Falta la medida del punto 5.2.
+- Arreglado: `packaging.spec` excluía Pillow pero el self-check lo exige (miniaturas): el `.exe` habría fallado en el CI. Pillow está ahora en `requirements.txt` y dentro del `.exe`.
+- Entorno local: `.venv312` creado con `uv` (no hay Python 3.12 instalado en el sistema).
+
 
 ### Publicado (commit `22db1f6`)
 Versión **previa**: 5 visuales, una ventana y un panel con fuente de audio, sensibilidad y rendimiento. En el Windows del CI, con tarjeta de sonido virtual, oyó un ritmo de 126 BPM y midió 126,0.
@@ -46,7 +57,7 @@ Lo que hay hecho:
 Hace falta **Python 3.12** (`python-rtmidi` no tiene paquete para 3.13 o posterior; en este PC había 3.14).
 
 ```powershell
-cd $HOME\VJ_Visuals_Generator
+cd $HOME\VJ_Visuals_Generator   # carpeta local; el repo ahora se llama NEXUM
 git fetch origin; git switch claude/audio-realtime-analyzer-sk0kfk; git pull
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt pytest pillow pyinstaller
@@ -57,7 +68,7 @@ py -3.12 -m venv .venv
 
 Otras opciones: `--demo`, `--windowed`, `--monitor N`, `--res 1080p`, `--smoke-test N`, `--audio-test`.
 Diagnóstico de audio en consola: `python tools/listen.py --list` y `--source N`.
-Registro de errores: `%LOCALAPPDATA%\VJVisuals\vj.log`.
+Registro de errores: `%LOCALAPPDATA%\NEXUM\nexum.log` (la carpeta antigua `VJVisuals` se copia sola la primera vez).
 
 ## 4. PRIORIDAD 1: fuente ocupada (Traktor Kontrol S2 MK3)
 
@@ -113,7 +124,7 @@ Windows devuelve `0x8889000a` (`AUDCLNT_E_DEVICE_IN_USE`) porque otro programa t
 5. **Miniaturas:** `python tools/make_thumbnails.py` (faltan 18 de 20).
 6. **Prueba larga:** al menos 1 hora con piloto automático, vigilando memoria y fps.
 7. **Publicar:** hacer push sin `[skip ci]`, comprobar que el CI pasa y que la Release se actualiza.
-   - `LEEME-PREVIA.txt` se copia dentro del zip: actualizarlo a la versión nueva (está enlazado en el workflow).
+   - `LEEME.txt` se copia dentro del zip (hecho, actualizado a NEXUM).
    - El paso `--audio-test` del CI aún no se ha ejecutado con la aplicación nueva.
 8. **README en español:** capturas, descarga, uso, conexión con Traktor, rekordbox y Serato, proyector, atajos y arquitectura.
 9. Preguntar qué hacer con `web/`, el prototipo antiguo. No borrarlo sin permiso.
@@ -122,18 +133,18 @@ Windows devuelve `0x8889000a` (`AUDCLNT_E_DEVICE_IN_USE`) porque otro programa t
 
 | Ruta | Qué es |
 |---|---|
-| `main.py`, `vj_visuals/app.py` | Arranque y bucle principal |
-| `vj_visuals/audio/` | `capture` (fuentes), `analyzer`, `tone` (sensibilidad), `selftest` |
-| `vj_visuals/core/` | Motor: `engine`, `gfx`, `post`, `fx`, `transitions`, `scene` |
-| `vj_visuals/scenes/` + `shaders/scenes/` | Un visual por archivo; se descubren solos |
-| `vj_visuals/ui/` | Interfaz (`strings.py` contiene los textos en español e inglés) |
+| `main.py`, `nexum/app.py` | Arranque y bucle principal |
+| `nexum/audio/` | `capture` (fuentes), `analyzer`, `tone` (sensibilidad), `selftest` |
+| `nexum/core/` | Motor: `engine`, `gfx`, `post`, `fx`, `transitions`, `scene` |
+| `nexum/scenes/` + `shaders/scenes/` | Un visual por archivo; se descubren solos |
+| `nexum/ui/` | Interfaz (`strings.py` contiene los textos en español e inglés) |
 | `output.py`, `autopilot.py`, `genres.py`, `midi.py`, `project.py` | Proyector y calidad, piloto, géneros, MIDI, ajustes |
 | `docs/SCENES.md` | **Leer antes de tocar un visual** |
 | `tools/render.py` | Render sin ventana: `python tools/render.py skull --at 11,18.3 --projector`. |
 | `packaging.spec`, `.github/workflows/` | Empaquetado y Release |
 | `actualizar.bat` | Sincroniza la carpeta y baja el último `.exe` |
 
-La previa sigue en el historial: `git show 22db1f6:vj_visuals/panel.py`.
+La previa sigue en el historial: `git show 22db1f6:nexum/panel.py`.
 
 ## 7. Trampas ya pagadas
 

@@ -1,4 +1,4 @@
-"""Render the 480x270 JPG thumbnail of every scene into vj_visuals/assets/thumbs.
+"""Render the 480x270 JPG thumbnail of every scene into nexum/assets/thumbs.
 
   python tools/make_thumbnails.py [scene ...] [--at 19.2] [--only-missing]
 """
@@ -11,9 +11,9 @@ import moderngl
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from vj_visuals.audio.demo import DemoTrack  # noqa: E402
-from vj_visuals.core.engine import Engine  # noqa: E402
-from vj_visuals.ui.theme import THUMBS  # noqa: E402
+from nexum.audio.demo import DemoTrack  # noqa: E402
+from nexum.core.engine import Engine  # noqa: E402
+from nexum.ui.theme import THUMBS  # noqa: E402
 
 SIZE = (960, 540)                 # rendered at twice the size, for clean edges
 

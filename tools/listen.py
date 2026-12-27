@@ -11,8 +11,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from vj_visuals.audio.analyzer import Analyzer  # noqa: E402
-from vj_visuals.audio.capture import AudioInput  # noqa: E402
+from nexum.audio.analyzer import Analyzer  # noqa: E402
+from nexum.audio.capture import AudioInput  # noqa: E402
 
 
 def bar(value, width=8):

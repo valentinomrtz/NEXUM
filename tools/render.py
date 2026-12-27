@@ -19,8 +19,8 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from vj_visuals.audio.demo import DemoTrack  # noqa: E402
-from vj_visuals.core.engine import Engine  # noqa: E402
+from nexum.audio.demo import DemoTrack  # noqa: E402
+from nexum.core.engine import Engine  # noqa: E402
 
 
 def grab(engine):

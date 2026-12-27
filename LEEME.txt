@@ -1,0 +1,24 @@
+NEXUM - visuales en directo que siguen la musica
+
+1. Pon musica en este PC (Spotify, Traktor, rekordbox...).
+2. Abre NEXUM.exe. En "Fuente de audio" (abajo), "Automatica" busca sola la salida con musica.
+3. Elige un estilo (House, Techno...) o deja el piloto automatico.
+4. Conecta el proyector y pulsa "Abrir salida" (tecla F).
+
+Si sale TARJETA OCUPADA: tu programa de DJ tiene la tarjeta en modo exclusivo o ASIO.
+En Traktor: Preferences > Audio Setup > Audio Device > la misma tarjeta con "WASAPI (Shared)".
+NEXUM se conecta solo en cuanto la tarjeta queda libre, sin reiniciar.
+
+Teclas principales
+  F               abrir / cerrar la salida a pantalla completa (proyector)
+  F11             ventana de control a pantalla completa
+  1-9, 0          lanzar visual          F1-F8    estilo
+  Intro           siguiente visual       A        piloto automatico
+  Espacio         marcar el tempo        + / -    sensibilidad general
+  B / G / P       negro / congelar / reiniciar
+  M               modo proyector (mas color y contraste)
+  F12             todos los atajos       Esc      cerrar / salir de pantalla completa
+  Ctrl + Q        salir
+
+Ajustes y registro de errores: %LOCALAPPDATA%\NEXUM
+Mas informacion: https://github.com/valentinomrtz/NEXUM

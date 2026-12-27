@@ -7,6 +7,7 @@ import glfw
 import moderngl
 import numpy as np
 
+from . import brand
 from .core.gfx import Gfx
 
 log = logging.getLogger("vj.output")
@@ -137,10 +138,11 @@ class OutputWindow:
             glfw.window_hint(glfw.FOCUS_ON_SHOW, bool(alone))
             glfw.window_hint(glfw.VISIBLE, False)
             glfw.window_hint(glfw.RESIZABLE, True)
-            win = glfw.create_window(max(64, w), max(64, h), "VJ Visuals · Salida", None, self.main)
+            win = glfw.create_window(max(64, w), max(64, h), "NEXUM · Salida", None, self.main)
             if not win:
                 raise RuntimeError("window could not be created")
             self.window = win
+            brand.set_icon(glfw, win)
             glfw.set_window_pos(win, x, y)
             if fullscreen:
                 glfw.set_input_mode(win, glfw.CURSOR, glfw.CURSOR_HIDDEN)

@@ -1,4 +1,4 @@
-"""Base class for visuals. One file in vj_visuals/scenes/ = one visual."""
+"""Base class for visuals. One file in nexum/scenes/ = one visual."""
 import math
 from dataclasses import dataclass
 

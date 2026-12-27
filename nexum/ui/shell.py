@@ -23,8 +23,22 @@ class Shell:
         self.meters, self._meters_used, self._offered = None, False, False
 
     # -- top bar --------------------------------------------------------------------------
+    def art(self, key, x, y, h, color="#ffffff", align=0.0):
+        """Brand artwork `h` px tall, vertically centred on y. Returns its width (0 if missing)."""
+        tex = self.ui.brand.get(key)
+        if tex is None:
+            return 0
+        w = h * tex.size[0] / tex.size[1]
+        x -= w * align
+        self.k.dl.add_image(self.k.image(tex), V2(round(x), round(y - h / 2)), V2(round(x + w), round(y + h / 2)),
+                            V2(0, 0), V2(1, 1), rgba(color))
+        return w
+
     def logo(self, x, y, s):
-        """Three bars: a small level meter that is also the mark."""
+        """The NEXUM mark; three bars if the artwork is missing."""
+        w = self.art("mark", x, y, s * 1.3)
+        if w:
+            return w
         for i, h in enumerate((0.45, 1.0, 0.7)):
             w = s * 0.2
             px = x + i * w * 1.6
@@ -35,8 +49,8 @@ class Shell:
         k, app, p, t = self.k, self.app, self.k.px, self.ui.t
         r = r.inset(p(16), p(10))
         w = self.logo(r.x, r.cy, p(20))
-        k.text(r.x + w + p(10), r.cy, "VJ Visuals", T.LG, T.TEXT, True)
-        x = r.x + w + p(10) + k.measure("VJ Visuals", T.LG, True) + p(28)
+        k.text(r.x + w + p(10), r.cy, "NEXUM", T.LG, T.TEXT, True)
+        x = r.x + w + p(10) + k.measure("NEXUM", T.LG, True) + p(28)
         for key, icon in NAV:
             on = self.ui.page == key
             bw = k.measure(t(key), T.MD, True) + p(50)
@@ -93,7 +107,8 @@ class Shell:
             if self.ui.page == "live":
                 self.open_sources()
         learning = app.midi.learning
-        if not self._no_signal and not learning:
+        busy = app.audio.busy
+        if not self._no_signal and not learning and not busy:
             return
         b = r.cut_top(p(60), p(12))
         k.box(b, T.mix(T.BG, T.WARN, .16), 10, border=T.WARN, border_alpha=.6)
@@ -107,14 +122,19 @@ class Shell:
             return
         demo = Rect(b.r - p(124), b.cy - p(18), p(112), p(36))
         src = Rect(demo.x - p(136), demo.y, p(128), demo.h)
-        tw = src.x - x - p(130)
-        k.text(x, b.cy, t("no_signal"), T.MD, T.WARN, True)
-        x += k.measure(t("no_signal"), T.MD, True) + p(20)
+        title = t("busy_title") if busy else t("no_signal")
+        k.text(x, b.cy, title, T.MD, T.WARN, True)
+        x += k.measure(title, T.MD, True) + p(20)
         tw = src.x - x - p(20)
-        text, px = t("exclusive" if app.audio.exclusive else "no_signal_help"), k._size(T.SM)
+        if busy:
+            other = app.audio.name if app.audio.last.signal and app.audio.name else ""
+            text = t("busy_using", dev=busy.name, other=other) if other else t("busy_waiting", dev=busy.name)
+        else:
+            text = t("exclusive" if app.audio.exclusive else "no_signal_help")
+        px = k._size(T.SM)
         th = k.extent(text, T.SM, wrap=tw)[1]
         k.dl.add_text(k.font(False), px, V2(round(x), round(b.cy - th / 2)), rgba(T.TEXT), text, tw)
-        if k.button("nssrc", src, t("choose_source"), primary=True, color=T.WARN).clicked:
+        if k.button("nssrc", src, t("busy_fix" if busy else "choose_source"), primary=True, color=T.WARN).clicked:
             self.open_sources()
         if k.button("nsdemo", demo, t("use_demo")).clicked:
             app.set_audio_source("demo")
@@ -183,14 +203,15 @@ class Shell:
         hub = app.audio
         h = k.hit("source", r)
         hov = k.anim("source", float(h.hovered))
-        bad = hub.is_demo or not a.signal
+        bad = hub.is_demo or not a.signal or bool(hub.busy)
         k.box(r, T.mix(T.RAISED, T.HOVER, hov), 8, border=T.WARN if bad else T.ACCENT, border_alpha=.75 if bad else .45 + .4 * hov)
         x, w = r.x + p(12), r.w - p(24)
         k.icon(x + p(7), r.y + p(15), "warn" if bad else "speaker", T.SM, T.WARN if bad else T.ACCENT)
         k.text(x + p(24), r.y + p(15), t("source"), T.XS, T.DIM, True)
         k.icon(r.r - p(16), r.y + p(15), "up", 10, T.mix(T.DIM, T.TEXT, hov))
         k.text(x, r.y + p(35), t("source_demo") if hub.is_demo else hub.name or t("searching"), T.MD, T.TEXT, True, max_w=w)
-        status = (t("source_demo_note") if hub.is_demo else t("no_signal") if bad else t("listening"))
+        status = (t("source_demo_note") if hub.is_demo else t("busy_short", dev=hub.busy.name) if hub.busy
+                  else t("no_signal") if bad else t("listening"))
         k.text(x, r.y + p(54), status, T.XS, T.WARN if bad else T.DIM, bad)
         if not hub.is_demo:
             sx = x + k.measure(status, T.XS, True) + p(10)
@@ -228,10 +249,15 @@ class Shell:
         levels = dict(overall=a.level, bass=max(a.bass, a.kick), mid=max(a.mid, a.snare), high=max(a.high, a.hat))
         for key, c in zip(TONES, r.columns(4, p(16))):
             cid, v0 = "tone." + key, tone[key]
-            k.text(c.x, c.y + p(6), t("tone_" + key), T.XS, T.TEXT, True)
-            k.text(c.r, c.y + p(6), f"{v0 * 100:.0f}%", T.XS, T.TEXT if v0 != 1 else T.DIM, True, 1.0)
             ghost = app.midi.ghost.get(cid)
             _h, v = k.slider(cid, Rect(c.x, c.y + p(13), c.w, p(22)), v0, 0.0, 3.0, default=1.0)
+            label, value = t("tone_" + key), f"{v0 * 100:.0f}%"
+            if k.measure(label, T.XS, True) + k.measure(value, T.XS, True) + p(6) <= c.w:
+                k.text(c.x, c.y + p(6), label, T.XS, T.TEXT, True)
+                k.text(c.r, c.y + p(6), value, T.XS, T.TEXT if v0 != 1 else T.DIM, True, 1.0)
+            else:                                          # narrow window: the number while touching it
+                show = value if _h.hovered or _h.held else label
+                k.text(c.x, c.y + p(6), k.fit(show, c.w, T.XS, True), T.XS, T.ACCENT if v0 != 1 else T.TEXT, True)
             if v is not None:
                 if abs(v - 1.0) < 0.05 and not imgui.get_io().key_shift:      # easy to find normal again
                     v = 1.0
@@ -273,6 +299,12 @@ class Shell:
         self._meters_used = True
         m = self.meters
         self.ui._title(c, t("source"))
+        if hub.busy:
+            g, text = Rect(c.x + p(4), c.y, c.w - p(8), 0), t("busy_short", dev=hub.busy.name) + ".  " + t("busy_guide")
+            h = k.extent(text, T.XS, False, g.w - p(24))[1]
+            k.box(Rect(g.x, g.y, g.w, h + p(20)), T.mix(T.BG, T.WARN, .16), 8, border=T.WARN, border_alpha=.6)
+            k.paragraph(g.x + p(12), g.y + p(10), g.w - p(24), text, T.XS, T.TEXT)
+            c.cut_top(h + p(28))
         if k.row("sauto", c, t("source_auto"), "wand", on=hub.source is None, note=t("source_auto_note")).clicked:
             app.set_audio_source(None)
         items = m.items
@@ -360,9 +392,10 @@ class Shell:
 
     def splash(self, r, progress, label):
         k, p, t = self.k, self.k.px, self.ui.t
-        s = p(56)
-        self.logo(r.cx - s * .42, r.cy - p(70), s)
-        k.text(r.cx, r.cy, "VJ Visuals", T.HUGE, T.TEXT, True, 0.5)
+        if not self.art("logo", r.cx, r.cy - p(80), p(150), align=0.5):
+            s = p(56)
+            self.logo(r.cx - s * .42, r.cy - p(70), s)
+            k.text(r.cx, r.cy, "NEXUM", T.HUGE, T.TEXT, True, 0.5)
         k.text(r.cx, r.cy + p(34), t("loading"), T.MD, T.DIM, align=0.5)
         bar = Rect(r.cx - p(160), r.cy + p(68), p(320), p(4))
         k.box(bar, "#262a32", 2)
