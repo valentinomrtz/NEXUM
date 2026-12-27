@@ -412,6 +412,9 @@ class AudioInput:
 
     def _open_tap(self, source, mic):
         """A new tap, unless an earlier one is still stuck in the driver."""
+        for t in self._stuck:
+            if t.source.id == source.id:
+                t.join(timeout=0.5)            # a stopped tap ends within ms; a driver may hang it longer
         self._stuck = [t for t in self._stuck if t.is_alive()]
         if any(t.source.id == source.id for t in self._stuck):
             return None
