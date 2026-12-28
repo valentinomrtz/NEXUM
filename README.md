@@ -6,7 +6,7 @@
 
 ## Qué trae
 
-- **20 visuales** dibujados en la gráfica: ferrofluido, cromo líquido, medusa, reactor, túnel, monolitos, cimática, cráneo, serpiente, láseres, bola de espejos, búnker, horizonte y más.
+- **21 visuales** dibujados en la gráfica: ferrofluido, cromo líquido, medusa, reactor, túnel, monolitos, cimática, cráneo, serpiente, láseres, bola de espejos, búnker, horizonte, **Metamorfosis** (tus propias caras fundiéndose unas en otras) y más.
 - **20 efectos y 13 transiciones**, sincronizados con el compás.
 - **Estilos** listos para house, techno, hard trance, industrial, melodic, drum & bass, ambient y mezcla total.
 - **Piloto automático**: elige visual, colores y efectos escuchando la música, y cambia en las frases.
@@ -46,6 +46,19 @@ Para que la oiga:
 - **Si no se puede cambiar**: conecta la salida **REC** o **BOOTH** de la controladora o del mezclador a una entrada de línea del ordenador y elígela en *Fuente de audio → Entradas*.
 
 Algunas personas notan algo más de latencia en modo compartido: pruébalo antes de la fiesta. Si la controladora tiene 4 canales, NEXUM escucha el máster (1/2) e ignora la escucha por auriculares (3/4).
+
+## Metamorfosis: tus caras
+
+El visual *Metamorfosis* funde unas caras en otras muy despacio, con deformación líquida y color psicodélico de la paleta. Usa fotos tuyas que **nunca se suben a GitHub ni van dentro del programa**: se leen de `%LOCALAPPDATA%\NEXUM\caras`. Sin fotos muestra formas abstractas.
+
+Para prepararlas (hace falta la copia del repositorio con Python):
+
+```powershell
+.venv\Scripts\python -m pip install "opencv-python-headless<5"
+.venv\Scripts\python tools\make_faces.py mis-fotos.zip        # o una carpeta
+```
+
+Detecta cada cara (también inclinadas), separa en archivos distintos las fotos con varias personas, descarta las caras pequeñas del fondo y las alinea por los ojos para que el morphing encaje. Revisa `_revision.jpg` en esa carpeta. Si alguna foto no se detecta, indica los ojos a mano: `--eyes "Nombre=x1,y1,x2,y2"` (píxeles de la foto). Mandos: ritmo del cambio, derretir, psicodelia, estelas y espejo.
 
 ## Proyector
 
@@ -106,6 +119,7 @@ Opciones: `--demo` (pista de prueba), `--windowed`, `--monitor N`, `--res 1080p`
 - Escuchar en consola qué oye el programa: `python tools/listen.py --list` y `--source N`.
 - Render sin ventana de un visual: `python tools/render.py skull --at 11,18.3 --projector`.
 - Iconos y logo a partir de `brand/NexumLogo.png`: `python tools/make_brand.py`.
+- Caras para *Metamorfosis*: `python tools/make_faces.py fotos.zip`.
 - `.exe`: `pyinstaller packaging.spec` → `dist\NEXUM\NEXUM.exe`. El CI de GitHub lo compila, lo prueba en Windows con una tarjeta de sonido virtual y publica la Release `windows-latest`.
 
 ### Arquitectura

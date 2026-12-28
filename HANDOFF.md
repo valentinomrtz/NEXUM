@@ -28,6 +28,8 @@ Responder siempre en **español**.
 - Arreglado: los rótulos de sensibilidad se pisaban en ventanas estrechas.
 - **Rendimiento (sin medir en serio)**: con la Iris Xe la interfaz marcó 12-40 fps con el regulador bajando al 35-50 %. Falta la medida del punto 5.2.
 - Arreglado: `packaging.spec` excluía Pillow pero el self-check lo exige (miniaturas): el `.exe` habría fallado en el CI. Pillow está ahora en `requirements.txt` y dentro del `.exe`.
+- **Visual 21, `faces` (Metamorfosis), 28-12-2026**: morphing lento y psicodélico entre caras alineadas por los ojos. Las fotos son de personas reales y privadas: están en `%LOCALAPPDATA%\NEXUM\caras` (21 caras sacadas de `caras-originales.zip`, que está en `.gitignore`). **No subirlas nunca al repo público.** `tools/make_faces.py` las prepara (OpenCV 4 solo en desarrollo; si no encuentra bien los ojos de una foto, se le indican con `--eyes "archivo=x1,y1,x2,y2"`). Sin fotos usa espirales abstractas (así pasa en el CI). 7 ms por fotograma a 1080p en la Iris Xe. En los estilos house, melodic y ambient.
+- Pedido y **no hecho**: vídeos de Pocoyó/Pato/Elly bailando. Rechazado por derechos de autor (Zinkia) en un repo y una Release públicos. Ofrecido en su lugar un visual "Vídeo" que reproduzca clips locales del usuario, sin subirlos: pendiente de su respuesta.
 - Entorno local: `.venv312` creado con `uv` (no hay Python 3.12 instalado en el sistema).
 
 

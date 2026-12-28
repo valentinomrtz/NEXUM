@@ -221,7 +221,7 @@ NAMES_ES = {
     # visuals
     "Bunker": "Búnker", "Liquid Chrome": "Cromo líquido", "Hyperdrive": "Hipervelocidad", "Crystal": "Cristal",
     "Cymatics": "Cimática", "Ferrofluid": "Ferrofluido", "Foundry": "Fundición", "Horizon": "Horizonte",
-    "Laser Cathedral": "Catedral láser", "Morphogenesis": "Morfogénesis", "Singularity": "Singularidad", "Skull": "Cráneo",
+    "Laser Cathedral": "Catedral láser", "Morphogenesis": "Morfogénesis", "Singularity": "Singularidad", "Metamorphosis": "Metamorfosis", "Skull": "Cráneo",
     "Fractal Temple": "Templo fractal", "Serpent": "Serpiente", "Monoliths": "Monolitos", "Mirror Ball": "Bola de espejos",
     "Mirrorball": "Bola de espejos", "Attractor": "Atractor", "Strange Attractor": "Atractor", "Bloom": "Floración",
     # scene knobs
@@ -236,7 +236,7 @@ NAMES_ES = {
     "Spread": "Apertura", "Laser sheets": "Láminas", "Moving heads": "Focos", "Scan speed": "Escaneo", "Swim pulse": "Impulso",
     "Tentacles": "Tentáculos", "Bioluminescence": "Luz propia", "Sun rays": "Rayos", "Model": "Modelo",
     "Turbulence": "Turbulencia", "Particle size": "Tamaño", "Glow": "Brillo", "Zoom": "Zoom", "Gyro motion": "Giro",
-    "Open shell": "Abrir", "Core power": "Núcleo", "Light strips": "Tiras led", "Gravity": "Gravedad", "Disk spin": "Giro disco",
+    "Open shell": "Abrir", "Core power": "Núcleo", "Light strips": "Tiras led", "Gravity": "Gravedad", "Morph pace": "Ritmo del cambio", "Melt": "Derretir", "Psychedelia": "Psicodelia", "Disk spin": "Giro disco",
     "Disk size": "Disco", "Jet": "Chorro", "Nebula": "Nebulosa", "Tilt": "Inclinación", "Obsidian / chrome / gold": "Material",
     "Engraving": "Grabado", "Shatter": "Romper", "Jaw": "Mandíbula", "Halo": "Halo", "Morph": "Forma",
     "Glowing veins": "Vetas", "Light shafts": "Haces", "Fog": "Niebla", "Rose window": "Rosetón", "Light spots": "Reflejos", "Ribbons": "Cintas", "Tile waves": "Olas",

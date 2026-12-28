@@ -119,7 +119,7 @@ PRESETS = {
 
 GENRES = {g.key: g for g in (
     _g("house", "House", (118, 128), ("#ff7a45", "#ffb86b"),
-       scenes=dict(mirrorball=1.4, chrome=1.2, medusa=1.1, monoliths=1.0, morph=1.0, bloom=1.0, horizon=0.8,
+       scenes=dict(mirrorball=1.4, faces=0.8, chrome=1.2, medusa=1.1, monoliths=1.0, morph=1.0, bloom=1.0, horizon=0.8,
                    ferrofluid=0.5, serpent=0.5),
        palettes=("Sunset", "Gold Noir", "Toxic Rose", "Ember", "Ultraviolet"),
        smooth=("Crossfade", "Liquid", "Luma melt", "Iris", "Light burn"),
@@ -158,7 +158,7 @@ GENRES = {g.key: g for g in (
        fill_fx=dict(glitch=0.7, stutter=0.7, crt=0.6, sort=0.5), fills=0.65, motion=0.5,
        look=dict(speed=1.05, intensity=1.15, contrast=1.3, saturation=1.0, bloom=0.9, grain=1.9, aberration=1.6)),
     _g("melodic", "Melodic · Progressive", (120, 128), ("#5b8cff", "#00c2a8"),
-       scenes=dict(medusa=1.2, bloom=1.2, crystal=1.1, temple=1.1, morph=1.0, attractor=1.0, horizon=0.9,
+       scenes=dict(medusa=1.2, faces=1.0, bloom=1.2, crystal=1.1, temple=1.1, morph=1.0, attractor=1.0, horizon=0.9,
                    chrome=0.6, serpent=0.7),
        palettes=("Aurora", "Abyss", "Ultraviolet", "Ice", "Sunset"),
        smooth=("Crossfade", "Liquid", "Particles", "Luma melt", "Ink bleed"),
@@ -178,7 +178,7 @@ GENRES = {g.key: g for g in (
        fill_fx=dict(stutter=0.8, glitch=0.5, mirror=0.5), fills=0.6, motion=0.7,
        look=dict(speed=1.2, intensity=1.15, contrast=1.18, saturation=1.2, bloom=1.05, grain=1.0)),
     _g("ambient", "Ambient · Warm-up", (70, 118), ("#3fd0c9", "#5a6bff"),
-       scenes=dict(medusa=1.3, bloom=1.2, horizon=1.1, cymatics=0.9, morph=1.0, attractor=0.9, monoliths=0.7),
+       scenes=dict(medusa=1.3, faces=1.1, bloom=1.2, horizon=1.1, cymatics=0.9, morph=1.0, attractor=0.9, monoliths=0.7),
        palettes=("Abyss", "Aurora", "Emerald", "Ice", "Gold Noir"),
        smooth=("Crossfade", "Liquid", "Luma melt", "Ink bleed", "Particles"),
        cut=("Crossfade",), drop=("Light burn",),
